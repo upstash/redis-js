@@ -461,6 +461,24 @@ describe("Auto pipeline", () => {
     expect(await redis.get<string>(key)).toBe("value");
   });
 
+  test("should not reject other commands when a command with a custom deserializer fails", async () => {
+    const redis = Redis.fromEnv({
+      latencyLogging: false,
+      enableAutoPipelining: true,
+    });
+    const key = newKey();
+    await redis.set(key, "value");
+
+    const [bad, good] = await Promise.allSettled([
+      redis.hmget(key, "field"),
+      redis.get<string>(key),
+    ]);
+
+    expect(bad.status).toBe("rejected");
+    expect((bad as PromiseRejectedResult).reason.message).toContain("WRONGTYPE");
+    expect(good).toEqual({ status: "fulfilled", value: "value" });
+  });
+
   describe("max pipeline size", () => {
     test("should split into two pipelines when MAX_PIPELINE_SIZE + 500 commands are queued", async () => {
       const redis = Redis.fromEnv({

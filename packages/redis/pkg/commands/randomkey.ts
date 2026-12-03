@@ -7,6 +7,10 @@ import { Command } from "./command";
  */
 export class RandomKeyCommand extends Command<string | null, string | null> {
   constructor(opts?: CommandOptions<string | null, string | null>) {
-    super(["randomkey"], opts);
+    super(["randomkey"], {
+      // Key names are not JSON values. Return them as Redis gives them.
+      deserialize: (result) => result,
+      ...opts,
+    });
   }
 }

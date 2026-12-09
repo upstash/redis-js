@@ -1,4 +1,4 @@
-import { deserializeScanResponse } from "../util";
+import { parseResponse } from "../util";
 import type { CommandOptions } from "./command";
 import { Command } from "./command";
 import type { ScanCommandOptions } from "./scan";
@@ -24,7 +24,12 @@ export class HScanCommand extends Command<
     }
 
     super(command, {
-      deserialize: deserializeScanResponse,
+      deserialize: ([cursor, fields]) => [
+        cursor,
+        fields.map((field, index) =>
+          index % 2 === 0 ? field : parseResponse<string | number>(field)
+        ),
+      ],
       ...opts,
     });
   }

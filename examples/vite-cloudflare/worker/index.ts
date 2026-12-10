@@ -25,8 +25,14 @@ export default {
       });
 
       const ip = request.headers.get("cf-connecting-ip") ?? "anonymous";
-      const { success, reset, pending } = await ratelimit.limit(ip);
+      const { success, limit, remaining, reset, pending } = await ratelimit.limit(ip);
       ctx.waitUntil(pending);
+
+      const headers = {
+        "X-RateLimit-Limit": String(limit),
+        "X-RateLimit-Remaining": String(remaining),
+        "X-RateLimit-Reset": String(reset),
+      };
 
       if (!success) {
         return Response.json(
@@ -34,6 +40,7 @@ export default {
           {
             status: 429,
             headers: {
+              ...headers,
               "Retry-After": String(Math.ceil((reset - Date.now()) / 1000)),
             },
           },
@@ -42,7 +49,7 @@ export default {
 
       const { message } = await request.json<{ message: string }>();
       // Call your LLM or do the expensive work here
-      return Response.json({ reply: `You said: ${message}` });
+      return Response.json({ reply: `You said: ${message}` }, { headers });
     }
 
     return new Response(null, { status: 404 });

@@ -26,7 +26,7 @@ cp .env.example .env   # then fill in the two values
 ## Run
 
 ```shell
-npx netlify dev
+npx netlify-cli@27 dev
 ```
 
 `netlify dev` runs Vite and the function together and reads `.env`. Open the URL it prints.

@@ -40,3 +40,5 @@ curl http://localhost:5173/api/views
 ## Deploy
 
 `npm run build` builds the app into `dist/`, and `npm start` runs one server for the API and the app on `PORT` (default 3001). Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` on your host (Render, Railway, Fly.io, a VPS or a container).
+
+Behind a proxy or load balancer (Render, Railway, Fly), set `TRUST_PROXY` to the number of proxies in front (usually 1). Leave it unset when Node is exposed directly: otherwise any client can send `X-Forwarded-For` and pick its own IP.

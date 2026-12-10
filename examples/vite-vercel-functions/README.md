@@ -29,7 +29,7 @@ cp .env.example .env   # then fill in the two values
 npx vercel dev
 ```
 
-`vercel dev` runs Vite and the function together and reads `.env`. Open the URL it prints.
+The first run asks you to log in and link a Vercel project. `vercel dev` runs Vite and the function together and reads `.env`. Open the URL it prints.
 
 ## Deploy
 

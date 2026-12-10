@@ -5,12 +5,12 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "concurrently \"vite\" \"tsx watch --env-file=.env server/index.ts\"",
     "build": "tsc && vite build",
-    "start": "NODE_ENV=production node --env-file-if-exists=.env --import tsx server/index.ts"
+    "start": "node --env-file-if-exists=.env server/index.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",

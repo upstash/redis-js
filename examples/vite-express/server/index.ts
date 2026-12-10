@@ -1,11 +1,19 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import express from "express";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 const app = express();
-app.set("trust proxy", 1);
 app.use(express.json());
+
+// Behind a proxy, set TRUST_PROXY to the number of proxies in front so that
+// req.ip is the client's address. Leave it unset when Node is exposed directly,
+// or any client could pick its own IP with an X-Forwarded-For header.
+const trustProxy = process.env.TRUST_PROXY;
+if (trustProxy) {
+  app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+}
 
 const redis = Redis.fromEnv();
 
@@ -38,12 +46,17 @@ app.post("/api/chat", async (req, res) => {
   }
 
   // Call your LLM or do the expensive work here
-  res.json({ reply: `You said: ${req.body.message}` });
+  res.json({ reply: `You said: ${req.body?.message}` });
 });
 
-// In production, the same server also serves the built Vite app
-if (process.env.NODE_ENV === "production") {
-  const dist = path.resolve("dist");
+app.all("/api/{*path}", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
+// After `npm run build`, the same server also serves the built Vite app.
+// Paths are relative to the working directory, which `npm start` sets to this folder.
+const dist = path.resolve("dist");
+if (existsSync(dist)) {
   app.use(express.static(dist));
   app.get("/{*path}", (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }

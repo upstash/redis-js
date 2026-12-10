@@ -7,6 +7,7 @@ export default defineConfig({
     entrypoint: "./worker/index.ts",
     assets: {
       notFoundHandling: "single-page-application",
+      runWorkerFirst: ["/api/*"],
     },
     env: {
       UPSTASH_REDIS_REST_URL: bindings.secret(),

@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -15,14 +16,27 @@ const ratelimit = new Ratelimit({
   prefix: "ratelimit:chat",
 });
 
+// Behind a proxy, set TRUST_PROXY to the number of proxies in front: the client
+// IP is then read from X-Forwarded-For, that many entries from the right. Leave
+// it unset when Node is exposed directly, or any client could pick its own IP.
+const trustedProxies = Number(process.env.TRUST_PROXY ?? 0);
+
+function clientIp(c: Context) {
+  const forwardedFor = c.req.header("x-forwarded-for");
+  if (trustedProxies > 0 && forwardedFor) {
+    const ips = forwardedFor.split(",").map((ip) => ip.trim());
+    return ips[Math.max(ips.length - trustedProxies, 0)];
+  }
+  return getConnInfo(c).remote.address ?? "anonymous";
+}
+
 app.get("/api/views", async (c) => {
   const views = await redis.incr("views");
   return c.json({ views });
 });
 
 app.post("/api/chat", async (c) => {
-  const ip = getConnInfo(c).remote.address ?? "anonymous";
-  const { success, limit, remaining, reset } = await ratelimit.limit(ip);
+  const { success, limit, remaining, reset } = await ratelimit.limit(clientIp(c));
 
   c.header("X-RateLimit-Limit", String(limit));
   c.header("X-RateLimit-Remaining", String(remaining));
@@ -33,13 +47,20 @@ app.post("/api/chat", async (c) => {
     return c.json({ error: "Too many requests" }, 429);
   }
 
-  const { message } = await c.req.json<{ message: string }>();
+  const body = await c.req.json<{ message?: string }>().catch(() => null);
+  if (!body) {
+    return c.json({ error: "Expected a JSON body" }, 400);
+  }
+
   // Call your LLM or do the expensive work here
-  return c.json({ reply: `You said: ${message}` });
+  return c.json({ reply: `You said: ${body.message}` });
 });
 
-// In production, the same server also serves the built Vite app
-if (process.env.NODE_ENV === "production") {
+app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+
+// After `npm run build`, the same server also serves the built Vite app.
+// Paths are relative to the working directory, which `npm start` sets to this folder.
+if (existsSync("dist")) {
   app.use("/*", serveStatic({ root: "./dist" }));
   app.get("/*", serveStatic({ path: "./dist/index.html" }));
 }

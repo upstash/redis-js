@@ -5,13 +5,13 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc && tsc -p worker && vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && cf deploy"
+    "deploy": "tsc && tsc -p worker && cf deploy"
   },
   "dependencies": {
     "@upstash/ratelimit": "2.2.4",

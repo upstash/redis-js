@@ -1,5 +1,12 @@
 # @upstash/redis
 
+## 1.41.2
+
+### Patch Changes
+
+- 960e3cb: Omit AGGREGATE in ZUNION, ZUNIONSTORE, and ZINTERSTORE when the aggregate option is undefined.
+- 1ab0bb6: Fix `lpop`, `rpop`, `pexpire`, `expireat` and `pexpireat` failing when the optional `count` or `option` argument is passed as `undefined`
+
 ## 1.41.1
 
 ### Patch Changes

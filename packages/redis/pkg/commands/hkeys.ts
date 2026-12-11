@@ -7,6 +7,9 @@ import { Command } from "./command";
  */
 export class HKeysCommand extends Command<string[], string[]> {
   constructor([key]: [key: string], opts?: CommandOptions<string[], string[]>) {
-    super(["hkeys", key], opts);
+    super(["hkeys", key], {
+      deserialize: (fields) => fields,
+      ...opts,
+    });
   }
 }

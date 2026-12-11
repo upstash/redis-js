@@ -1,0 +1,33 @@
+{
+  "name": "vite-cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && tsc -p worker && vite build",
+    "preview": "vite preview",
+    "deploy": "tsc && tsc -p worker && cf deploy"
+  },
+  "dependencies": {
+    "@upstash/ratelimit": "2.2.4",
+    "@upstash/redis": "1.41.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.1",
+    "@cloudflare/workers-types": "5.20261208.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "cf": "1.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

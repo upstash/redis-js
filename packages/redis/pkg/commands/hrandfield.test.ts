@@ -72,3 +72,20 @@ describe("with special field names", () => {
     expect(res.nested).toBeUndefined();
   });
 });
+
+describe("JSON-like field names", () => {
+  test("keeps a single field as a string", () => {
+    const cmd = new HRandFieldCommand<string>(["users"]);
+    expect(cmd.deserialize("null")).toBe("null");
+  });
+
+  test("keeps all field names as strings with a count", () => {
+    const cmd = new HRandFieldCommand<string[]>(["users", 2]);
+    expect(cmd.deserialize(["123", "true"])).toEqual(["123", "true"]);
+  });
+
+  test("only decodes values with WITHVALUES", () => {
+    const cmd = new HRandFieldCommand<Record<string, number>>(["users", 1, true]);
+    expect(cmd.deserialize(["null", "42"])).toEqual({ null: 42 });
+  });
+});

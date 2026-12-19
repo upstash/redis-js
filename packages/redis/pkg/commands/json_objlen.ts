@@ -10,6 +10,6 @@ export class JsonObjLenCommand extends Command<(number | null)[], (number | null
     cmd: [key: string, path?: string],
     opts?: CommandOptions<(number | null)[], (number | null)[]>
   ) {
-    super(["JSON.OBJLEN", ...cmd], opts);
+    super(["JSON.OBJLEN", ...cmd.filter((arg) => arg !== undefined)], opts);
   }
 }

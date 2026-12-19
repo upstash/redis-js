@@ -7,9 +7,16 @@ import { Command } from "./command";
  */
 export class JsonArrPopCommand<TData> extends Command<(null | string)[], (TData | null)[]> {
   constructor(
-    cmd: [key: string, path?: string, index?: number],
+    [key, path, index]: [key: string, path?: string, index?: number],
     opts?: CommandOptions<(null | string)[], (TData | null)[]>
   ) {
-    super(["JSON.ARRPOP", ...cmd], opts);
+    const command: unknown[] = ["JSON.ARRPOP", key];
+    if (index !== undefined) {
+      // The index is positional, so it can't be sent without a path
+      command.push(path ?? "$", index);
+    } else if (path !== undefined) {
+      command.push(path);
+    }
+    super(command, opts);
   }
 }

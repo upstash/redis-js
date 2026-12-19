@@ -10,6 +10,6 @@ export class JsonStrLenCommand extends Command<(number | null)[], (number | null
     cmd: [key: string, path?: string],
     opts?: CommandOptions<(number | null)[], (number | null)[]>
   ) {
-    super(["JSON.STRLEN", ...cmd], opts);
+    super(["JSON.STRLEN", ...cmd.filter((arg) => arg !== undefined)], opts);
   }
 }

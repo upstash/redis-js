@@ -52,3 +52,30 @@ test("Find the specific place of a color in a list of product colors", async () 
   const res7 = await new JsonArrIndexCommand([key, "$..colors", '"silver"']).exec(client);
   expect(res7).toEqual([1]);
 });
+
+test("omits undefined optional arguments", () => {
+  expect(new JsonArrIndexCommand(["key", "$", 1, undefined, undefined]).command).toStrictEqual([
+    "JSON.ARRINDEX",
+    "key",
+    "$",
+    1,
+  ]);
+  expect(new JsonArrIndexCommand(["key", "$", 1, 2, undefined]).command).toStrictEqual([
+    "JSON.ARRINDEX",
+    "key",
+    "$",
+    1,
+    2,
+  ]);
+});
+
+test("starts at 0 when only stop is given", () => {
+  expect(new JsonArrIndexCommand(["key", "$", 1, undefined, 5]).command).toStrictEqual([
+    "JSON.ARRINDEX",
+    "key",
+    "$",
+    1,
+    0,
+    5,
+  ]);
+});

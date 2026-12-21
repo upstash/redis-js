@@ -27,3 +27,7 @@ test("return the length", async () => {
   const res3 = await new JsonTypeCommand([key, "$..a"]).exec(client);
   expect(res3.sort()).toEqual(["boolean", "integer"]);
 });
+
+test("omits an undefined path", () => {
+  expect(new JsonTypeCommand(["key", undefined]).command).toStrictEqual(["JSON.TYPE", "key"]);
+});

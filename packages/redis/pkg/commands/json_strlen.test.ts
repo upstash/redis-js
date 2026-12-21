@@ -25,3 +25,7 @@ test("return the length", async () => {
   const res2 = await new JsonStrLenCommand([key, "$..a"]).exec(client);
   expect(res2.sort()).toEqual([3, 5, null]);
 });
+
+test("omits an undefined path", () => {
+  expect(new JsonStrLenCommand(["key", undefined]).command).toStrictEqual(["JSON.STRLEN", "key"]);
+});

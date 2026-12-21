@@ -45,3 +45,27 @@ describe("with start and end", () => {
     expect(res).toEqual(16);
   });
 });
+
+test("omits undefined optional arguments", () => {
+  expect(new BitPosCommand(["key", 1, undefined, undefined]).command).toStrictEqual([
+    "bitpos",
+    "key",
+    1,
+  ]);
+  expect(new BitPosCommand(["key", 1, 2, undefined]).command).toStrictEqual([
+    "bitpos",
+    "key",
+    1,
+    2,
+  ]);
+});
+
+test("starts at 0 when only end is given", () => {
+  expect(new BitPosCommand(["key", 1, undefined, 5]).command).toStrictEqual([
+    "bitpos",
+    "key",
+    1,
+    0,
+    5,
+  ]);
+});

@@ -1,5 +1,13 @@
 # @upstash/search-ioredis
 
+## 5.0.2
+
+### Patch Changes
+
+- Updated dependencies [960e3cb]
+- Updated dependencies [1ab0bb6]
+  - @upstash/redis@1.41.2
+
 ## 5.0.1
 
 ### Patch Changes

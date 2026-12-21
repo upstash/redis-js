@@ -1,11 +1,11 @@
 # Upstash Redis
 
-`@upstash/redis` is an HTTP/REST based Redis client for typescript, built on top
-of [Upstash REST API](https://docs.upstash.com/features/restapi).
-
 ![npm (scoped)](https://img.shields.io/npm/v/@upstash/redis)
 ![npm bundle size](https://img.shields.io/bundlejs/size/@upstash/redis)
 [![skills.sh](https://skills.sh/b/upstash/skills)](https://skills.sh/upstash/skills/upstash-redis-js)
+
+`@upstash/redis` is an HTTP/REST based Redis client for typescript, built on top
+of [Upstash REST API](https://docs.upstash.com/features/restapi).
 
 > [!NOTE]  
 > **This project is in GA Stage.**

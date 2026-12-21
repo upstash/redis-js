@@ -1,3 +1,4 @@
+import { deserializeStreamReadResponse } from "../util";
 import type { CommandOptions } from "./command";
 import { Command } from "./command";
 
@@ -69,6 +70,10 @@ export class XReadGroupCommand extends Command<number, unknown[]> {
       ...(Array.isArray(id) ? [...id] : [id])
     );
 
-    super(["XREADGROUP", "GROUP", group, consumer, ...commands], opts);
+    super(["XREADGROUP", "GROUP", group, consumer, ...commands], {
+      // Stream names are key names, not JSON values. Only deserialize the entries.
+      deserialize: deserializeStreamReadResponse,
+      ...opts,
+    });
   }
 }

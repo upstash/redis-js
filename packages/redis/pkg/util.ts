@@ -49,6 +49,19 @@ export function parseResponse<TResult>(result: unknown): TResult {
 }
 
 /**
+ * Deserializes an XREAD / XREADGROUP result, excluding the stream names.
+ * Stream names are key names, so they stay as Redis returns them.
+ */
+export function deserializeStreamReadResponse<TResult>(result: unknown): TResult {
+  if (!Array.isArray(result)) {
+    return parseResponse<TResult>(result);
+  }
+  return result.map((stream) =>
+    Array.isArray(stream) ? [stream[0], parseResponse(stream[1])] : parseResponse(stream)
+  ) as TResult;
+}
+
+/**
  * Deserializes a scan result, excluding the cursor
  * which can be string "0" or a big number string.
  * Either way, we want it to stay as a string.

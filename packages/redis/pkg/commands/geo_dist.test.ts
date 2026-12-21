@@ -69,7 +69,18 @@ test("should return distance successfully in feet", async () => {
 
   const res = await new GeoDistCommand(["Sicily", "Palermo", "Catania", "FT"]).exec(client);
 
-  expect(res?.toString()).toEqual("545518.8700");
+  expect(res).toEqual(545_518.87);
+});
+
+test("should return 0 as a number for identical members", async () => {
+  await new GeoAddCommand([
+    "Sicily",
+    { longitude: 13.361_389, latitude: 38.115_556, member: "Palermo" },
+  ]).exec(client);
+
+  const res = await new GeoDistCommand(["Sicily", "Palermo", "Palermo"]).exec(client);
+
+  expect(res).toBe(0);
 });
 
 test("should return null if members doesn't exist", async () => {

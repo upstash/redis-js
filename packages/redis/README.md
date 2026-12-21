@@ -46,7 +46,9 @@ import { Redis } from "https://esm.sh/@upstash/redis";
 
 ### Create database
 
-Create a new redis database on [upstash](https://console.upstash.com/)
+> **Using an AI agent?** Give it this prompt: "Read https://upstash.com/get-started.md and set up Upstash, then create a Redis database and add its credentials to my .env". This connects the [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) and installs the Upstash skills. To do it by hand, follow the steps below.
+
+Create a Redis database in the [Upstash Console](https://console.upstash.com/redis). See [Create an Upstash Redis Database](https://upstash.com/docs/redis/overall/getstarted#1-create-an-upstash-redis-database) in the docs for the steps.
 
 ## Basic Usage:
 
@@ -102,6 +104,16 @@ The npm package includes documentation in `node_modules/@upstash/redis/docs/`
 and TypeScript source in `node_modules/@upstash/redis/src/` for offline reference
 and coding agents. Start with `docs/overview.mdx`; the Redis implementation is
 in `src/pkg/redis.ts` and platform adapters are in `src/platforms/`.
+
+## Agent Skills
+
+The [`upstash-redis-js`](https://skills.sh/upstash/skills/upstash-redis-js) skill teaches coding agents how to use this SDK. Install it with:
+
+```bash
+npx skills add upstash/skills --skill upstash-redis-js
+```
+
+Leave out `--skill` to choose from all Upstash skills. See the [docs](https://upstash.com/docs/agent-resources/skills) for other ways to install them.
 
 ## Contributing
 

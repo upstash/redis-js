@@ -1,5 +1,6 @@
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect, spyOn } from "bun:test";
 import { Redis } from "../platforms/nodejs";
+import { Redis as FastlyRedis } from "../platforms/fastly";
 import { serve } from "bun";
 import { UpstashJSONParseError } from "./error";
 import { HttpClient } from "./http";
@@ -409,6 +410,48 @@ describe("http", () => {
         }
       });
     });
+  });
+});
+
+const fastlyClient = (options: { enableTelemetry?: boolean; latencyLogging?: boolean }) =>
+  new FastlyRedis({
+    url: SERVER_URL,
+    token: "test-token",
+    backend: "upstash-db",
+    enableAutoPipelining: false,
+    ...options,
+  });
+
+describe("fastly client options", () => {
+  test("sends telemetry headers by default", async () => {
+    await withMockFetch(0, async (calls) => {
+      expect(await fastlyClient({}).get<string>("foo")).toBe("OK");
+      expect(calls).toHaveLength(1);
+      expect(calls[0]["Upstash-Telemetry-Sdk"]).toStartWith("@upstash/redis@");
+      expect(calls[0]["Upstash-Telemetry-Platform"]).toBe("fastly");
+    });
+  });
+
+  test("does not send telemetry headers when enableTelemetry is false", async () => {
+    await withMockFetch(0, async (calls) => {
+      expect(await fastlyClient({ enableTelemetry: false }).get<string>("foo")).toBe("OK");
+      expect(calls).toHaveLength(1);
+      expect(Object.keys(calls[0]).filter((h) => h.startsWith("Upstash-Telemetry-"))).toEqual([]);
+    });
+  });
+
+  test("logs latency when latencyLogging is true", async () => {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await withMockFetch(0, async () => {
+        expect(await fastlyClient({ latencyLogging: true }).get<string>("foo")).toBe("OK");
+      });
+      expect(log.mock.calls.some(([message]) => String(message).startsWith("Latency for"))).toBe(
+        true
+      );
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

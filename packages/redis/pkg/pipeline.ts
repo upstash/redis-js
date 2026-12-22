@@ -365,7 +365,8 @@ export class Pipeline<TCommands extends Command<any, any>[] = []> {
       ? res.map(({ error, result }, i) => {
           return {
             error: error,
-            result: this.commands[i].deserialize(result),
+            // a failed command has no result to deserialize
+            result: error ? undefined : this.commands[i].deserialize(result),
           };
         })
       : res.map(({ error, result }, i) => {

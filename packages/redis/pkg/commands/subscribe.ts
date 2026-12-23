@@ -3,6 +3,7 @@ import { Command } from "./command";
 import type { Requester } from "../http";
 import { PSubscribeCommand } from "./psubscribe";
 import type { RedisOptions } from "../types";
+import { parseResponse } from "../util";
 
 type SubscriptionInfo = {
   command: SubscribeCommand;
@@ -128,9 +129,7 @@ export class Subscriber<TMessage = any> extends EventTarget {
 
         try {
           const message =
-            this.opts?.automaticDeserialization === false
-              ? messageStr
-              : parseWithTryCatch(messageStr);
+            this.opts?.automaticDeserialization === false ? messageStr : parseResponse(messageStr);
 
           this.dispatchToListeners("pmessage", { pattern, channel, message });
           this.dispatchToListeners(`pmessage:${pattern}`, { pattern, channel, message });
@@ -156,7 +155,7 @@ export class Subscriber<TMessage = any> extends EventTarget {
             const message =
               this.opts?.automaticDeserialization === false
                 ? messageStr
-                : parseWithTryCatch(messageStr);
+                : parseResponse(messageStr);
 
             this.dispatchToListeners(type, { channel, message });
             this.dispatchToListeners(`${type}:${channel}`, { channel, message });
@@ -246,11 +245,3 @@ export class SubscribeCommand extends Command<number, number> {
     });
   }
 }
-
-const parseWithTryCatch = (str: string) => {
-  try {
-    return JSON.parse(str);
-  } catch {
-    return str;
-  }
-};

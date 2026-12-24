@@ -763,6 +763,20 @@ describe("Auto pipeline", () => {
   });
 
   describe("excluded commands", () => {
+    test("should execute chained bitfield operations in one request", async () => {
+      const redis = Redis.fromEnv();
+      let requests = 0;
+      redis.use((req, next) => {
+        requests++;
+        return next(req);
+      });
+
+      const result = await redis.bitfield(newKey()).set("u4", "#0", 7).get("u4", "#0").exec();
+
+      expect(result).toEqual([0, 7]);
+      expect(requests).toBe(1);
+    });
+
     test("should auto-pipeline set rather than treat it as an excluded command", async () => {
       const redis = Redis.fromEnv();
       // @ts-expect-error pipelineCounter is not in type but accessible

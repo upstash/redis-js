@@ -1,3 +1,5 @@
+# Called by changeset.yml and canary.yml. npm checks the calling workflow, so those two
+# files are the trusted publishers on npmjs.com, not this one.
 name: npm Publish
 
 on:
@@ -21,9 +23,14 @@ jobs:
     steps:
       - name: Parse package info
         id: parse
+        env:
+          PACKAGE: ${{ matrix.package.name }}
+          VERSION: ${{ matrix.package.version }}
         run: |
-          PACKAGE="${{ matrix.package.name }}"
-          VERSION="${{ matrix.package.version }}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version: $VERSION"
+            exit 1
+          fi
 
           case "$PACKAGE" in
             "@upstash/redis")          PKG_DIR="packages/redis";          PUBLISH_DIR="packages/redis/dist" ;;
@@ -40,8 +47,6 @@ jobs:
 
       - name: Checkout Repo
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - uses: pnpm/action-setup@v4
         with:
@@ -57,10 +62,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Set package version
+        working-directory: ./${{ steps.parse.outputs.pkg_dir }}
+        env:
+          VERSION: ${{ steps.parse.outputs.version }}
         run: |
-          cd ${{ steps.parse.outputs.pkg_dir }}
-          npm version "${{ steps.parse.outputs.version }}" --no-git-tag-version --allow-same-version
-          echo "export const VERSION='v${{ steps.parse.outputs.version }}';" > ./version.ts
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          echo "export const VERSION='v${VERSION}';" > ./version.ts
 
       - name: Build
         run: pnpm -r build

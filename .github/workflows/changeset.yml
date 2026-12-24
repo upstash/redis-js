@@ -10,7 +10,11 @@ concurrency:
 
 jobs:
   release:
+    if: github.repository == 'upstash/redis-js'
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      packages: ${{ steps.changesets.outputs.publishedPackages }}
     permissions:
       contents: write
       pull-requests: write
@@ -41,16 +45,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create release metadata
-        if: steps.changesets.outputs.published == 'true'
-        run: |
-          echo "$PUBLISHED" | jq '{packages: ., prerelease: false}' > release-meta.json
-        env:
-          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
-
-      - name: Upload release metadata
-        if: steps.changesets.outputs.published == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-meta
-          path: release-meta.json
+  publish:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/npm-publish.yml
+    with:
+      prerelease: false
+      packages: ${{ needs.release.outputs.packages }}

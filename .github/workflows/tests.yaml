@@ -1,14 +1,25 @@
 name: Tests
 
 on:
-  workflow_call:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "0 0 * * *"
+
+permissions:
+  contents: read
 
 env:
   UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
   UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
   REDIS_URL: ${{ secrets.REDIS_URL }}
+
 jobs:
   test:
+    # Fork PRs have no secrets and cannot publish the ci version.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     concurrency: test
 
@@ -607,6 +618,10 @@ jobs:
         working-directory: examples/nodejs
 
   release:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      id-token: write
+      contents: read
     concurrency: release
     outputs:
       version: ${{ steps.version.outputs.version }}

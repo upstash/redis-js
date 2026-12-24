@@ -14,7 +14,10 @@ on:
 
 jobs:
   canary:
+    if: github.repository == 'upstash/redis-js'
     runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.packages.outputs.packages }}
     permissions:
       contents: write
 
@@ -68,15 +71,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create release metadata
+      - name: Set packages to publish
+        id: packages
         run: |
-          jq -n \
-            --arg name "${{ inputs.package }}" \
-            --arg version "${{ steps.version.outputs.version }}" \
-            '{packages: [{name: $name, version: $version}], prerelease: true}' > release-meta.json
+          PACKAGES=$(jq -nc --arg name "$PACKAGE" --arg version "$VERSION" '[{name: $name, version: $version}]')
+          echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
+        env:
+          PACKAGE: ${{ inputs.package }}
+          VERSION: ${{ steps.version.outputs.version }}
 
-      - name: Upload release metadata
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-meta
-          path: release-meta.json
+  publish:
+    needs: canary
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/npm-publish.yml
+    with:
+      prerelease: true
+      packages: ${{ needs.canary.outputs.packages }}

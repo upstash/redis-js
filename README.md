@@ -145,11 +145,11 @@ The **Tests** workflow (unit tests, lint, build, and example integration tests) 
 
 ### npm trusted publishers
 
-| Workflow | Packages |
-|----------|----------|
-| `changeset.yml` | all |
-| `canary.yml` | all |
-| `tests.yaml` | `@upstash/redis` |
+| Workflow        | Packages         |
+| --------------- | ---------------- |
+| `changeset.yml` | all              |
+| `canary.yml`    | all              |
+| `tests.yaml`    | `@upstash/redis` |
 
 ## Contributing
 

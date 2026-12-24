@@ -17,7 +17,7 @@ jobs:
     if: github.repository == 'upstash/redis-js'
     runs-on: ubuntu-latest
     outputs:
-      packages: ${{ steps.packages.outputs.packages }}
+      version: ${{ steps.version.outputs.version }}
     permissions:
       contents: write
 
@@ -40,29 +40,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve package directory
-        id: resolve
-        run: |
-          case "${{ inputs.package }}" in
-            "@upstash/redis")          PKG_DIR="packages/redis" ;;
-            "@upstash/search-ioredis") PKG_DIR="packages/search-ioredis" ;;
-            "@upstash/search-redis")   PKG_DIR="packages/search-redis" ;;
-            *) echo "Unknown package: ${{ inputs.package }}"; exit 1 ;;
-          esac
-          echo "pkg_dir=$PKG_DIR" >> "$GITHUB_OUTPUT"
-
       - name: Read snapshot version
         id: version
         run: |
-          VERSION=$(node -p "require('./${{ steps.resolve.outputs.pkg_dir }}/package.json').version")
+          VERSION=$(node -p "require('./packages/${PACKAGE#@upstash/}/package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Snapshot version: $VERSION"
+        env:
+          PACKAGE: ${{ inputs.package }}
 
       - run: pnpm -r build
 
       - name: Create GitHub prerelease
         run: |
-          TAG="${{ inputs.package }}@${{ steps.version.outputs.version }}"
+          TAG="$PACKAGE@$VERSION"
           gh release create "$TAG" \
             --prerelease \
             --target "${{ github.sha }}" \
@@ -70,22 +61,50 @@ jobs:
             --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set packages to publish
-        id: packages
-        run: |
-          PACKAGES=$(jq -nc --arg name "$PACKAGE" --arg version "$VERSION" '[{name: $name, version: $version}]')
-          echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
-        env:
           PACKAGE: ${{ inputs.package }}
           VERSION: ${{ steps.version.outputs.version }}
 
   publish:
     needs: canary
+    runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
-    uses: ./.github/workflows/npm-publish.yml
-    with:
-      prerelease: true
-      packages: ${{ needs.canary.outputs.packages }}
+    env:
+      PACKAGE: ${{ inputs.package }}
+      VERSION: ${{ needs.canary.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Set package version
+        run: |
+          cd "packages/${PACKAGE#@upstash/}"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Set SDK version
+        run: |
+          VERSION=$(node -p "require('./packages/redis/package.json').version")
+          echo "export const VERSION='v${VERSION}';" > packages/redis/version.ts
+
+      - run: pnpm -r build
+
+      # @upstash/redis is published from its build output
+      - name: Publish
+        run: |
+          cd "packages/${PACKAGE#@upstash/}"
+          if [ "$PACKAGE" = "@upstash/redis" ]; then cd dist; fi
+          pnpm publish --tag canary --no-git-checks --access public
+        env:
+          NPM_CONFIG_PROVENANCE: "true"

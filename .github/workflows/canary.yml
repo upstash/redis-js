@@ -53,7 +53,7 @@ jobs:
 
       - name: Create GitHub prerelease
         run: |
-          TAG="$PACKAGE@$VERSION"
+          TAG="${{ inputs.package }}@${{ steps.version.outputs.version }}"
           gh release create "$TAG" \
             --prerelease \
             --target "${{ github.sha }}" \
@@ -61,8 +61,6 @@ jobs:
             --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PACKAGE: ${{ inputs.package }}
-          VERSION: ${{ steps.version.outputs.version }}
 
   publish:
     needs: canary

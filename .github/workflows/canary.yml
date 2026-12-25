@@ -14,7 +14,10 @@ on:
 
 jobs:
   canary:
+    if: github.repository == 'upstash/redis-js'
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     permissions:
       contents: write
 
@@ -37,23 +40,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve package directory
-        id: resolve
-        run: |
-          case "${{ inputs.package }}" in
-            "@upstash/redis")          PKG_DIR="packages/redis" ;;
-            "@upstash/search-ioredis") PKG_DIR="packages/search-ioredis" ;;
-            "@upstash/search-redis")   PKG_DIR="packages/search-redis" ;;
-            *) echo "Unknown package: ${{ inputs.package }}"; exit 1 ;;
-          esac
-          echo "pkg_dir=$PKG_DIR" >> "$GITHUB_OUTPUT"
-
       - name: Read snapshot version
         id: version
         run: |
-          VERSION=$(node -p "require('./${{ steps.resolve.outputs.pkg_dir }}/package.json').version")
+          VERSION=$(node -p "require('./packages/${PACKAGE#@upstash/}/package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Snapshot version: $VERSION"
+        env:
+          PACKAGE: ${{ inputs.package }}
 
       - run: pnpm -r build
 
@@ -68,15 +62,52 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create release metadata
-        run: |
-          jq -n \
-            --arg name "${{ inputs.package }}" \
-            --arg version "${{ steps.version.outputs.version }}" \
-            '{packages: [{name: $name, version: $version}], prerelease: true}' > release-meta.json
+  publish:
+    needs: canary
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      PACKAGE: ${{ inputs.package }}
+      VERSION: ${{ needs.canary.outputs.version }}
 
-      - name: Upload release metadata
-        uses: actions/upload-artifact@v4
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
         with:
-          name: release-meta
-          path: release-meta.json
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Set package version
+        run: |
+          cd "packages/${PACKAGE#@upstash/}"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Set SDK version
+        run: |
+          VERSION=$(node -p "require('./packages/redis/package.json').version")
+          echo "export const VERSION='v${VERSION}';" > packages/redis/version.ts
+
+      - run: pnpm -r build
+
+      # @upstash/redis is published from its build output, with npm: pnpm can't find the
+      # giget binary that its prepack script needs from there
+      - name: Publish
+        run: |
+          cd "packages/${PACKAGE#@upstash/}"
+          if [ "$PACKAGE" = "@upstash/redis" ]; then
+            cd dist
+            npm publish --tag canary --access public
+          else
+            pnpm publish --tag canary --no-git-checks --access public
+          fi
+        env:
+          NPM_CONFIG_PROVENANCE: "true"

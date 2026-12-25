@@ -98,11 +98,16 @@ jobs:
 
       - run: pnpm -r build
 
-      # @upstash/redis is published from its build output
+      # @upstash/redis is published from its build output, with npm: pnpm can't find the
+      # giget binary that its prepack script needs from there
       - name: Publish
         run: |
           cd "packages/${PACKAGE#@upstash/}"
-          if [ "$PACKAGE" = "@upstash/redis" ]; then cd dist; fi
-          pnpm publish --tag canary --no-git-checks --access public
+          if [ "$PACKAGE" = "@upstash/redis" ]; then
+            cd dist
+            npm publish --tag canary --access public
+          else
+            pnpm publish --tag canary --no-git-checks --access public
+          fi
         env:
           NPM_CONFIG_PROVENANCE: "true"

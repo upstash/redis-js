@@ -1,4 +1,4 @@
-import { Redis, Requester, UpstashResponse } from "@upstash/redis";
+import { Redis, type Requester, type UpstashResponse } from "@upstash/redis";
 
 /**
  * it's possible to create a Redis client with a custom requester
@@ -11,9 +11,9 @@ import { Redis, Requester, UpstashResponse } from "@upstash/redis";
  */
 
 const requester = {
-  request: async (opts) => {
+  request: async <TResult>(opts: unknown) => {
     console.log("Custom requester called with:", opts);
-    return { result: "custom response" } as UpstashResponse<any>;
+    return { result: "custom response" } as UpstashResponse<TResult>;
   },
 } satisfies Requester
 

@@ -1,9 +1,10 @@
-"use server"
-
-import React from 'react';
+import { connection } from 'next/server';
 import DataComponent from './components/DataComponent'
 
-const HomePage = () => {
+const HomePage = async () => {
+  // Render on every request instead of at build time
+  await connection();
+
   return (
     <div>
       <h1>Home Page</h1>

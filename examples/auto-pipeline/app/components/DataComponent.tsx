@@ -1,17 +1,14 @@
-"use server"
 import client from "../data/redis"
 import { getEvents } from "../data/getEvents";
 import { getUsers } from "../data/getUsers";
 
 const DataComponent = async () => {
-
-
   const [ users, events ] = await Promise.all([
     getUsers(),
     getEvents()
   ])
 
-  // @ts-ignore pipelineCounter is accessible but not available in the type
+  // @ts-expect-error pipelineCounter is accessible but not available in the type
   const counter = client.pipelineCounter
 
   return (

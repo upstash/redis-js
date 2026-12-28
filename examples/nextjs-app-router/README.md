@@ -1,4 +1,4 @@
-# Next.js 14 - App Router Example
+# Next.js 16 - App Router Example
 
 ### Project Setup
 

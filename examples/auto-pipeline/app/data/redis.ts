@@ -1,4 +1,3 @@
-
 import { Redis } from '@upstash/redis'
 
 export const LATENCY_LOGGING = true

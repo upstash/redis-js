@@ -1,12 +1,15 @@
-# This file describes a Fastly Compute@Edge package. To learn more visit:
-# https://developer.fastly.com/reference/fastly-toml/
+# This file describes a Fastly Compute package. To learn more visit:
+# https://www.fastly.com/documentation/reference/compute/fastly-toml/
 
 authors = ["upstash"]
-description = "Example of using Upstash with Fastly Compute@Edge"
+description = "Example of using Upstash with Fastly Compute"
 language = "javascript"
-manifest_version = 2
+manifest_version = 3
 name = "fastly-upstash"
 service_id = "<SERVICE_ID>"
+
+[scripts]
+build = "npm run build"
 
 [local_server.backends.upstash-db]
 url = "<UPSTASH_REDIS_REST_URL>"

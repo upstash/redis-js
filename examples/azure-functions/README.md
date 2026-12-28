@@ -21,7 +21,7 @@ npm install
 You can use the command below to find the `name` of a region near you.
 
 ```shell
-az account list-locations
+az functionapp list-flexconsumption-locations --output table
 ```
 
 Create a resource group.
@@ -39,7 +39,7 @@ az storage account create --name <STORAGE_NAME> --location <REGION> --resource-g
 Create your Function App.
 
 ```shell
-az functionapp create --resource-group AzureFunctionsQuickstart-rg --consumption-plan-location <REGION> --runtime node --runtime-version 18 --functions-version 4 --name <APP_NAME> --storage-account <STORAGE_NAME>
+az functionapp create --resource-group AzureFunctionsQuickstart-rg --flexconsumption-location <REGION> --runtime node --runtime-version 24 --name <APP_NAME> --storage-account <STORAGE_NAME>
 ```
 
 ### Database Setup

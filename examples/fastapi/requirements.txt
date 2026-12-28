@@ -1,2 +1,2 @@
-fastapi
+fastapi[standard]
 upstash-redis

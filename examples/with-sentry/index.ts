@@ -1,6 +1,10 @@
 import * as Sentry from "@sentry/node";
 import { Redis } from "@upstash/redis";
-import "isomorphic-fetch";
+
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  tracesSampleRate: 1,
+});
 
 const redis = Redis.fromEnv();
 
@@ -33,4 +37,7 @@ async function main() {
   const res = await redis.get("foo");
   console.log(res);
 }
-main();
+
+// The Redis spans need a parent span, see `onlyIfParent` above.
+await Sentry.startSpan({ op: "example", name: "upstash redis example" }, main);
+await Sentry.flush();

@@ -11,7 +11,7 @@ def index(request):
     html = f'''
     <html>
         <body>
-            <h1>Counter: { count }</h1p>
+            <h1>Counter: { count }</h1>
         </body>
     </html>
     '''

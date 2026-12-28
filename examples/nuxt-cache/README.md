@@ -26,7 +26,7 @@ The full guide is at
 
 ## Requirements
 
-- Node.js 22.21 or later (required by Nuxt 4.6).
+- Node.js 22.22.3 or 24.15 or later (required by Nuxt 4.7).
 - An Upstash Redis database.
 
 ## Project Setup

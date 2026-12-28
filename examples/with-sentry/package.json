@@ -2,16 +2,16 @@
   "name": "with-sentry",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "index.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node --env-file=.env index.ts"
   },
   "keywords": [],
   "author": "Andreas Thomas",
   "license": "ISC",
   "dependencies": {
-    "@sentry/node": "^11.0.0",
-    "@upstash/redis": "latest",
-    "isomorphic-fetch": "^3.0.0"
-  }
+    "@sentry/node": "^11.29.0",
+    "@upstash/redis": "latest"
+  },
+  "type": "module"
 }

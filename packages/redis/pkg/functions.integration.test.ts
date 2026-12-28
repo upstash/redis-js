@@ -86,7 +86,7 @@ describe("redis.functions (integration)", () => {
 
     await expect(redis.functions.callRo("set_value", [key], [value])).rejects.toThrow(
       // Example error:
-      // "ERR Error running script: @user_script:2: READONLY Write commands are not allowed from read-only scripts\nstack traceback:\n\t[G]: in function 'call'\n\t@user_script:2: in main chunk\n\t[G]: ?, command was: [\"fcall_ro\",\"set_value\",1,\"rJfH331J4VMkJtlOKphxw6Bl9oC2xq4mpO6Hw7LULlY=\",\"v_1765627271737\"]"
+      // "ERR Error running script: @user_script:2: READONLY Write commands are not allowed from read-only scripts\nstack traceback:\n\t[G]: in function 'call'\n\t@user_script:2: in main chunk\n\t[G]: ?, command was: FCALL_RO"
       "commands are not allowed from read-only"
     );
   });

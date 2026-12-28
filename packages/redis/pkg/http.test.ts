@@ -1,7 +1,11 @@
 import { describe, test, expect } from "bun:test";
 import { Redis } from "../platforms/nodejs";
 import { serve } from "bun";
-import { UpstashJSONParseError } from "./error";
+import { GetCommand } from "./commands/get";
+import { SetCommand } from "./commands/set";
+import { SubscribeCommand } from "./commands/subscribe";
+import { UpstashError, UpstashJSONParseError } from "./error";
+import type { UpstashRequest } from "./http";
 import { HttpClient } from "./http";
 
 const MOCK_SERVER_PORT = 8080;
@@ -489,5 +493,109 @@ describe("request path", () => {
 
   test.each([".", ".."])("rejects %s as a segment", async (channel) => {
     await expect(requestedUrl(["subscribe", channel])).rejects.toThrow("request path");
+  });
+});
+
+const withResponse = async <T>(
+  body: string,
+  init: ResponseInit,
+  run: (redis: Redis, client: HttpClient) => Promise<T>
+) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(body, init)) as unknown as typeof fetch;
+  try {
+    const url = "https://example.upstash.io";
+    const client = new HttpClient({ baseUrl: url, headers: { authorization: "Bearer token" } });
+    return await run(new Redis({ url, token: "token" }), client);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+};
+
+const rejected = (run: (redis: Redis, client: HttpClient) => Promise<unknown>) =>
+  withResponse(JSON.stringify({ error: "ERR refused" }), { status: 400 }, async (...args) => {
+    const error = await run(...args).catch((error_) => error_);
+    expect(error).toBeInstanceOf(UpstashError);
+    return (error as Error).message;
+  });
+
+describe("request error messages", () => {
+  test("single command", async () => {
+    const message = await rejected((_, client) => new SetCommand(["key", "value"]).exec(client));
+    expect(message).toBe("ERR refused, command was: SET");
+  });
+
+  test("pipeline", async () => {
+    const message = await rejected((redis) =>
+      redis.pipeline().set("key", "value").json.set("doc", "$", { a: 1 }).exec()
+    );
+    expect(message).toBe("ERR refused, pipeline of 2 commands: SET, JSON.SET");
+  });
+
+  test("pipeline with one command", async () => {
+    const message = await rejected((redis) => redis.set("key", "value"));
+    expect(message).toBe("ERR refused, pipeline of 1 command: SET");
+  });
+
+  test("multi", async () => {
+    const message = await rejected((redis) => redis.multi().set("key", "value").get("key").exec());
+    expect(message).toBe("ERR refused, transaction of 2 commands: SET, GET");
+  });
+
+  test("lists at most 10 commands", async () => {
+    const message = await rejected((redis) => {
+      const pipeline = redis.pipeline();
+      for (let i = 0; i < 500; i++) pipeline.get(`key-${i}`);
+      return pipeline.exec();
+    });
+    expect(message).toBe(
+      `ERR refused, pipeline of 500 commands: ${Array.from({ length: 10 }).fill("GET").join(", ")}, ...`
+    );
+  });
+
+  test("auto-pipelining with two callers", async () => {
+    const messages = await withResponse(
+      JSON.stringify({ error: "ERR refused" }),
+      { status: 400 },
+      async (redis) => {
+        const results = await Promise.allSettled([
+          redis.set("key-a", "value-a"),
+          redis.set("key-b", "value-b"),
+        ]);
+        return results.map((result) => (result as PromiseRejectedResult).reason.message);
+      }
+    );
+    const expected = "ERR refused, pipeline of 2 commands: SET, SET";
+    expect(messages).toEqual([expected, expected]);
+  });
+
+  test("subscribe", async () => {
+    const message = await rejected((_, client) => new SubscribeCommand(["channel"]).exec(client));
+    expect(message).toBe("ERR refused, command was: SUBSCRIBE");
+  });
+
+  test.each<[string, UpstashRequest, string]>([
+    ["no body", {}, ""],
+    ["empty body", { body: [] }, ""],
+    ["path only", { path: ["set", "key", "value"] }, ", command was: SET"],
+    ["string body", { body: "some text" }, ""],
+    ["object body", { body: { key: "value" } }, ""],
+    ["unexpected name", { body: ["some text", "value"] }, ", command was: UNKNOWN"],
+  ])("%s", async (_name, request, suffix) => {
+    const message = await rejected((_, client) => client.request(request));
+    expect(message).toBe(`ERR refused${suffix}`);
+  });
+
+  test("describes a successful response that is not JSON without its content", async () => {
+    const error = await withResponse(
+      '[{"result":"value-a"},{"result":value-b}]',
+      { status: 200, headers: { "content-type": "application/json" } },
+      async (_, client) => new GetCommand(["key"]).exec(client).catch((error_) => error_)
+    );
+    expect(error).toBeInstanceOf(UpstashJSONParseError);
+    expect(error.message).toBe(
+      "Unable to parse response body: [status 200, application/json, 41 characters]"
+    );
+    expect(error.cause).toBeUndefined();
   });
 });

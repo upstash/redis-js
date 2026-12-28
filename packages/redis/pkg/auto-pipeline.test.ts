@@ -29,7 +29,8 @@ describe("Auto pipeline", () => {
     const persistentKey = newKey();
     const persistentKey2 = newKey();
     const persistentKey3 = newKey();
-    const scriptHash = await new ScriptLoadCommand(["return 1"]).exec(client);
+    // same script as the evalRo call below, so evalshaRo always finds it in the pipeline
+    const scriptHash = await new ScriptLoadCommand(["return ARGV[1]"]).exec(client);
 
     const redis = Redis.fromEnv({
       latencyLogging: false,

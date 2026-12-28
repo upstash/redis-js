@@ -10,14 +10,14 @@ export class AwsCdkPythonStack extends cdk.Stack {
     const counterFunction = new lambda.Function(this, 'CounterFunction', {
       code: lambda.Code.fromAsset(path.join(__dirname, 'api'), {
         bundling: {
-          image: lambda.Runtime.PYTHON_3_9.bundlingImage,
+          image: lambda.Runtime.PYTHON_3_14.bundlingImage,
           command: [
             'bash', '-c',
             'pip install -r requirements.txt -t /asset-output && cp -au . /asset-output'
           ],
         },
       }),
-      runtime: lambda.Runtime.PYTHON_3_9,
+      runtime: lambda.Runtime.PYTHON_3_14,
       handler: 'index.handler',
       environment: {
         UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL || '',

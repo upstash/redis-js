@@ -1,17 +1,17 @@
-// import * as cdk from 'aws-cdk-lib';
-// import { Template } from 'aws-cdk-lib/assertions';
-// import * as AwsCdkTypescript from '../lib/aws-cdk-typescript-stack';
+import * as cdk from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
+import { AwsCdkTypescriptStack } from '../lib/aws-cdk-typescript-stack';
 
-// example test. To run these tests, uncomment this file along with the
-// example resource in lib/aws-cdk-typescript-stack.ts
-test('SQS Queue Created', () => {
-//   const app = new cdk.App();
-//     // WHEN
-//   const stack = new AwsCdkTypescript.AwsCdkTypescriptStack(app, 'MyTestStack');
-//     // THEN
-//   const template = Template.fromStack(stack);
+test('Counter function with a public URL is created', () => {
+  const app = new cdk.App();
+  const stack = new AwsCdkTypescriptStack(app, 'MyTestStack');
+  const template = Template.fromStack(stack);
 
-//   template.hasResourceProperties('AWS::SQS::Queue', {
-//     VisibilityTimeout: 300
-//   });
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Runtime: 'nodejs24.x',
+    Handler: 'index.handler',
+  });
+  template.hasResourceProperties('AWS::Lambda::Url', {
+    AuthType: 'NONE',
+  });
 });

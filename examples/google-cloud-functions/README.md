@@ -25,7 +25,7 @@ Create a Redis database using [Upstash Console](https://console.upstash.com) or 
 ```shell
 gcloud functions deploy counter-function \
 --gen2 \
---runtime=nodejs20 \
+--runtime=nodejs24 \
 --region=<YOUR_REGION> \
 --source=. \
 --entry-point=counter \

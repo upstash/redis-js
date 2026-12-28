@@ -3,7 +3,8 @@ variable "UPSTASH_REDIS_REST_URL" {
 }
 
 variable "UPSTASH_REDIS_REST_TOKEN" {
-  type = string
+  type      = string
+  sensitive = true
 }
 
 provider "aws" {
@@ -62,7 +63,7 @@ resource "aws_lambda_function" "counter" {
   s3_bucket = aws_s3_bucket.lambda_bucket.id
   s3_key    = aws_s3_object.lambda_counter.key
 
-  runtime = "nodejs20.x"
+  runtime = "nodejs24.x"
   handler = "counter.handler"
 
   source_code_hash = data.archive_file.lambda_counter.output_base64sha256

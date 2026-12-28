@@ -1,8 +1,21 @@
-import json
-
 import pytest
 
-from hello_world import app
+
+@pytest.fixture()
+def app(monkeypatch):
+    """ Imports the handler with a fake Redis client"""
+    monkeypatch.setenv("UPSTASH_REDIS_REST_URL", "http://localhost")
+    monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", "token")
+
+    from hello_world import app
+
+    class FakeRedis:
+        def incr(self, key):
+            assert key == "counter"
+            return 7
+
+    monkeypatch.setattr(app, "redis", FakeRedis())
+    return app
 
 
 @pytest.fixture()
@@ -62,11 +75,9 @@ def apigw_event():
     }
 
 
-def test_lambda_handler(apigw_event):
+def test_lambda_handler(app, apigw_event):
 
     ret = app.lambda_handler(apigw_event, "")
-    data = json.loads(ret["body"])
 
     assert ret["statusCode"] == 200
-    assert "message" in ret["body"]
-    assert data["message"] == "hello world"
+    assert ret["body"] == "Counter: 7"

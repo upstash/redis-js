@@ -29,11 +29,18 @@ zip -r my_deployment_package.zip .
 
 ```shell
 aws lambda create-function --function-name counterFunction \
---runtime nodejs20.x --handler index.handler \
+--runtime nodejs24.x --handler index.handler \
 --role <YOUR_ROLE> \
 --zip-file fileb://my_deployment_package.zip \
 --region <YOUR_REGION> \
 --environment "Variables={UPSTASH_REDIS_REST_URL=<YOUR_URL>,UPSTASH_REDIS_REST_TOKEN=<YOUR_TOKEN>}"
 ```
 
-Visit the output url.
+### Run
+
+Invoke the function and print its response.
+
+```shell
+aws lambda invoke --function-name counterFunction --region <YOUR_REGION> response.json
+cat response.json
+```

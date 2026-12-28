@@ -2,7 +2,9 @@
 
 ### Prerequisites
 
-1. Install the Serverless Framework with `npm i serverless -g`
+1. Install the Serverless Framework v4 with `npm i serverless -g`
+2. Log in with `serverless login`. Version 4 needs a [Serverless Framework account or license key](https://www.serverless.com/framework/docs/guides/license-keys).
+3. [Set up AWS credentials](https://www.serverless.com/framework/docs/providers/aws/guide/credentials)
 
 ### Project Setup
 

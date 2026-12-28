@@ -46,7 +46,7 @@ cd packages/web
 npm run dev
 ```
 
-Check `http://localhost:3000/api/hello`
+Check `http://localhost:3000`
 
 ### Deploy
 
@@ -63,4 +63,4 @@ Deploy with SST.
 npx sst deploy --stage prod
 ```
 
-Check `<SiteUrl>/api/hello` with the given SiteUrl.
+Open the `SiteUrl` from the output.

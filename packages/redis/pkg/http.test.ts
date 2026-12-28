@@ -79,9 +79,9 @@ describe("http", () => {
     });
 
     try {
-      expect(redis.get("foo")).rejects.toThrow("The operation timed out.");
-      expect(redis.get("bar")).rejects.toThrow("The operation timed out.");
-      expect(redis.get("zed")).resolves.toBe("zed-result");
+      await expect(redis.get("foo")).rejects.toThrow("The operation timed out.");
+      await expect(redis.get("bar")).rejects.toThrow("The operation timed out.");
+      await expect(redis.get("zed")).resolves.toBe("zed-result");
     } catch (error) {
       server.stop(true);
       throw error;

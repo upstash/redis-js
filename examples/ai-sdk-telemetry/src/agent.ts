@@ -27,7 +27,8 @@ export const weatherTool = tool({
 });
 
 // A tool that always throws. The SDK reports it via onToolExecutionEnd with a
-// `tool-error` output, and the generation still finishes normally. This is how failed tool-call telemetry is produced.
+// `tool-error` output, and the generation still finishes normally. This is
+// how failed tool-call telemetry is produced.
 export const statusTool = tool({
   description: "Check whether a backend service is currently healthy.",
   inputSchema: z.object({

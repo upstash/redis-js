@@ -1,4 +1,4 @@
-import { generateText, stepCountIs, tool, type ToolSet } from "ai";
+import { generateText, isStepCount, tool, type ToolSet } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 import { redisSearchTelemetry } from "./telemetry";
@@ -9,7 +9,7 @@ import { redisSearchTelemetry } from "./telemetry";
 // for "run an agent" — used by both the seed script and the dashboard's server
 // actions, so the UI and CLI produce identical telemetry.
 
-const model = openai("gpt-4o-mini");
+const model = openai("gpt-6-luna");
 
 // A tiny tool so tool-using generations produce tool-call telemetry as well as
 // generation telemetry. Returns canned data — no external API needed.
@@ -26,10 +26,8 @@ export const weatherTool = tool({
   },
 });
 
-// A tool that always throws. Unlike a failed LLM call (which throws before
-// onFinish and records nothing — see README), a throwing tool IS captured: the
-// SDK reports it via onToolCallFinish with success=false, and the generation
-// still finishes normally. This is how failed tool-call telemetry is produced.
+// A tool that always throws. The SDK reports it via onToolExecutionEnd with a
+// `tool-error` output, and the generation still finishes normally. This is how failed tool-call telemetry is produced.
 export const statusTool = tool({
   description: "Check whether a backend service is currently healthy.",
   inputSchema: z.object({
@@ -114,9 +112,8 @@ export async function runGeneration({
     prompt,
     tools,
     maxOutputTokens,
-    stopWhen: stepCountIs(stopAfterFirstStep ? 1 : 5),
-    experimental_telemetry: {
-      isEnabled: true,
+    stopWhen: isStepCount(stopAfterFirstStep ? 1 : 5),
+    telemetry: {
       functionId,
       // One integration instance per call → one buffer per generation.
       integrations: [redisSearchTelemetry()],
@@ -126,9 +123,9 @@ export async function runGeneration({
   return {
     functionId,
     finishReason: result.finishReason,
-    totalTokens: result.totalUsage.totalTokens ?? 0,
-    inputTokens: result.totalUsage.inputTokens ?? 0,
-    outputTokens: result.totalUsage.outputTokens ?? 0,
+    totalTokens: result.usage.totalTokens ?? 0,
+    inputTokens: result.usage.inputTokens ?? 0,
+    outputTokens: result.usage.outputTokens ?? 0,
     text: result.text,
   };
 }

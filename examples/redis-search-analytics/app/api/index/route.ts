@@ -10,7 +10,7 @@ export async function GET() {
   try {
     const info = await index.describe();
 
-    if (!info.name) {
+    if (!info) {
       return NextResponse.json({ exists: false });
     }
 
@@ -34,13 +34,13 @@ export async function POST() {
     });
     try {
       const info = await idx.describe();
-      if (info.name) {
+      if (info) {
         return NextResponse.json(
           { error: "Index already exists" },
           { status: 409 }
         );
       }
-    } catch (err) {
+    } catch {
       // index doesn't exist
     }
 

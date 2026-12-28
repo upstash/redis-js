@@ -74,10 +74,11 @@ export async function checkIndexExists(): Promise<QueryResponse> {
     
     const description = await index.describe();
     
+    // `describe` returns null when the index does not exist
     return {
       type: "indexStatus",
-      exists: true,
-      description,
+      exists: description !== null,
+      description: description ?? undefined,
     };
   } catch {
     return {
@@ -98,9 +99,6 @@ export async function queryProducts(filter: QueryFilter): Promise<QueryResponse>
       filter,
       limit: 10,
     });
-
-    console.log(results);
-    
 
     return {
       type: "queryResponse",
@@ -172,10 +170,11 @@ export async function describeIndex(): Promise<QueryResponse> {
 
     const description = await index.describe();
 
+    // `describe` returns null when the index does not exist
     return {
       type: "indexStatus",
-      exists: true,
-      description,
+      exists: description !== null,
+      description: description ?? undefined,
     };
   } catch {
     // Return success with notFound flag instead of error

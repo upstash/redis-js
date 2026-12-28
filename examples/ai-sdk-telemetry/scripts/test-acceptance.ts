@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { generateText, stepCountIs, bindTelemetryIntegration } from "ai";
-import type { TelemetryIntegration } from "ai";
+import { generateText, isStepCount, type Telemetry } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { redis, EVENT_PREFIX, telemetryIndex } from "../src/redis";
 import { createTelemetryIndex } from "../src/index-setup";
@@ -49,15 +48,15 @@ check("C3: integration write path makes no waitIndexing() call", !/waitIndexing/
 // ---------------------------------------------------------------------------
 // Criterion 5: an integration error does not interrupt the generation
 // ---------------------------------------------------------------------------
-const throwing: TelemetryIntegration = bindTelemetryIntegration({
-  onFinish() {
+const throwing: Telemetry = {
+  onEnd() {
     throw new Error("intentional integration failure");
   },
-});
+};
 const safe = await generateText({
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6-luna"),
   prompt: "Reply with exactly: ok",
-  experimental_telemetry: { isEnabled: true, functionId: `${RUN}-throw`, integrations: [throwing] },
+  telemetry: { functionId: `${RUN}-throw`, integrations: [throwing] },
 });
 check("C5: generateText still returns text despite a throwing integration", safe.text.trim().length > 0, `text="${safe.text.trim().slice(0, 20)}"`);
 
@@ -65,11 +64,11 @@ check("C5: generateText still returns text despite a throwing integration", safe
 // Criterion 1: events written via the real integration become queryable
 // ---------------------------------------------------------------------------
 await generateText({
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6-luna"),
   prompt: "What's the weather in Paris?",
   tools: { getWeather: weatherTool },
-  stopWhen: stepCountIs(5),
-  experimental_telemetry: { isEnabled: true, functionId: RUN, integrations: [redisSearchTelemetry()] },
+  stopWhen: isStepCount(5),
+  telemetry: { functionId: RUN, integrations: [redisSearchTelemetry()] },
 });
 await idx.waitIndexing();
 

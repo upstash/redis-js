@@ -42,11 +42,11 @@ type GenSpec = {
 };
 
 const GENERATIONS: GenSpec[] = [
-  { functionId: "weather-bot", model: "gpt-4o-mini", count: 16, reasons: { "tool-calls": 5, stop: 9, error: 1 }, input: [200, 900], output: [60, 320] },
-  { functionId: "summarizer", model: "gpt-4o-mini", count: 12, reasons: { stop: 10, length: 2 }, input: [120, 500], output: [40, 180] },
-  { functionId: "essayist", model: "gpt-4o", count: 12, reasons: { stop: 7, length: 5 }, input: [300, 1200], output: [250, 820] },
-  { functionId: "status-bot", model: "gpt-4o-mini", count: 9, reasons: { stop: 8, error: 1 }, input: [160, 650], output: [60, 260] },
-  { functionId: "chat-handler", model: "gpt-4o", count: 14, reasons: { stop: 9, "tool-calls": 3, error: 2 }, input: [250, 1000], output: [120, 600] },
+  { functionId: "weather-bot", model: "gpt-6-luna", count: 16, reasons: { "tool-calls": 5, stop: 9, error: 1 }, input: [200, 900], output: [60, 320] },
+  { functionId: "summarizer", model: "gpt-6-luna", count: 12, reasons: { stop: 10, length: 2 }, input: [120, 500], output: [40, 180] },
+  { functionId: "essayist", model: "gpt-6-sol", count: 12, reasons: { stop: 7, length: 5 }, input: [300, 1200], output: [250, 820] },
+  { functionId: "status-bot", model: "gpt-6-luna", count: 9, reasons: { stop: 8, error: 1 }, input: [160, 650], output: [60, 260] },
+  { functionId: "chat-handler", model: "gpt-6-sol", count: 14, reasons: { stop: 9, "tool-calls": 3, error: 2 }, input: [250, 1000], output: [120, 600] },
 ];
 
 const reasonPool = (weights: Record<string, number>) =>
@@ -91,9 +91,9 @@ type ToolSpec = {
 };
 
 const TOOLS: ToolSpec[] = [
-  { toolName: "getWeather", functionId: "weather-bot", model: "gpt-4o-mini", count: 20, failRate: 0.05, dur: [20, 140] },
-  { toolName: "checkStatus", functionId: "status-bot", model: "gpt-4o-mini", count: 14, failRate: 0.35, dur: [30, 220] },
-  { toolName: "webSearch", functionId: "chat-handler", model: "gpt-4o", count: 16, failRate: 0.12, dur: [120, 620] },
+  { toolName: "getWeather", functionId: "weather-bot", model: "gpt-6-luna", count: 20, failRate: 0.05, dur: [20, 140] },
+  { toolName: "checkStatus", functionId: "status-bot", model: "gpt-6-luna", count: 14, failRate: 0.35, dur: [30, 220] },
+  { toolName: "webSearch", functionId: "chat-handler", model: "gpt-6-sol", count: 16, failRate: 0.12, dur: [120, 620] },
 ];
 
 for (const spec of TOOLS) {

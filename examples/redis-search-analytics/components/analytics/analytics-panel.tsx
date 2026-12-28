@@ -159,7 +159,7 @@ export function AnalyticsPanel({ sessionId }: AnalyticsPanelProps) {
                 <div className="flex items-center gap-2">
                   <Badge className="bg-white/10 text-white border-0 text-xs font-medium">
                     {events.length}
-                    {events.length === 10 ? "+" : ""} events
+                    {events.length === 50 ? "+" : ""} events
                   </Badge>
                   <Button
                     variant="ghost"

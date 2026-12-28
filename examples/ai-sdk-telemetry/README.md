@@ -12,10 +12,9 @@ import { openai } from "@ai-sdk/openai";
 import { redisSearchTelemetry } from "./src/telemetry";
 
 await generateText({
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6-luna"),
   prompt,
-  experimental_telemetry: {
-    isEnabled: true,
+  telemetry: {
     functionId: "weather-bot",
     integrations: [redisSearchTelemetry()], // one instance per call
   },
@@ -23,7 +22,7 @@ await generateText({
 ```
 
 That's the whole write path. The integration buffers a generation's events and
-flushes them in one pipeline at `onFinish`; every key written under the
+flushes them in one pipeline at `onEnd`; every key written under the
 `ai:event:` prefix is auto-indexed. Read it back with aggregations — Redis does
 the math, no sorted sets:
 
@@ -62,17 +61,11 @@ renders every chart from a single aggregation. CLI scripts: `npm run seed`
 (acceptance checks). A 30-day TTL on each key gives a self-maintaining rolling
 window.
 
-## Error handling (AI SDK v6)
+## Error handling
 
-The v6 `TelemetryIntegration` exposes only success-path hooks — no `onError`:
-
-- **Tool errors are recorded.** A throwing tool fires `onToolCallFinish` with
-  `success: false`, and the generation still finishes (`finishReason: "stop"`).
-- **LLM-call errors are not.** If the model `fetch` throws or returns a non-2xx
-  response, `generateText` throws before `onFinish` runs — only `onStart` /
-  `onStepStart` fire, so nothing is written and there's no `error` finish reason
-  to read. Reproduce it by overriding `fetch` in `createOpenAI`
+- **Tool errors are recorded.** A throwing tool fires `onToolExecutionEnd` with a
+  `tool-error` output, stored as `success: false`. The generation still finishes.
+- **LLM-call errors are recorded.** If the model call fails, `onError` stores a
+  generation with `finishReason: "error"` and zero tokens, and `generateText`
+  still throws. Reproduce it by overriding `fetch` in `createOpenAI`
   ([cookbook](https://ai-sdk.dev/cookbook/node/intercept-fetch-requests)).
-
-**AI SDK v7 adds an `onError` hook to the telemetry integration** — the clean way
-to capture failed LLM calls. This example will adopt it on upgrade.

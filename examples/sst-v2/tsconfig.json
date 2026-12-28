@@ -1,8 +1,10 @@
 {
-  "extends": "@tsconfig/node18/tsconfig.json",
-  "exclude": ["packages"],
+  "extends": "@tsconfig/node24/tsconfig.json",
+  "exclude": [
+    "packages"
+  ],
   "compilerOptions": {
     "module": "esnext",
-    "moduleResolution": "node"
+    "moduleResolution": "bundler"
   }
 }

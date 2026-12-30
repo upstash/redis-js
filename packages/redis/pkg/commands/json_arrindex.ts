@@ -7,9 +7,22 @@ import { Command } from "./command";
  */
 export class JsonArrIndexCommand<TValue> extends Command<(null | string)[], (null | number)[]> {
   constructor(
-    cmd: [key: string, path: string, value: TValue, start?: number, stop?: number],
+    [key, path, value, start, stop]: [
+      key: string,
+      path: string,
+      value: TValue,
+      start?: number,
+      stop?: number,
+    ],
     opts?: CommandOptions<(null | string)[], (null | number)[]>
   ) {
-    super(["JSON.ARRINDEX", ...cmd], opts);
+    const command: unknown[] = ["JSON.ARRINDEX", key, path, value];
+    if (stop !== undefined) {
+      // The stop index is positional, so it can't be sent without a start index
+      command.push(start ?? 0, stop);
+    } else if (start !== undefined) {
+      command.push(start);
+    }
+    super(command, opts);
   }
 }

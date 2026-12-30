@@ -6,6 +6,6 @@ import { Command } from "./command";
  */
 export class JsonRespCommand<TData extends unknown[]> extends Command<TData, TData> {
   constructor(cmd: [key: string, path?: string], opts?: CommandOptions<TData, TData>) {
-    super(["JSON.RESP", ...cmd], opts);
+    super(["JSON.RESP", ...cmd.filter((arg) => arg !== undefined)], opts);
   }
 }

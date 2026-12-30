@@ -29,3 +29,7 @@ test("Return an array of RESP details about a document", async () => {
   const res2 = await new JsonRespCommand([key]).exec(client);
   expect(res2.length).toBe(15);
 });
+
+test("omits an undefined path", () => {
+  expect(new JsonRespCommand(["key", undefined]).command).toStrictEqual(["JSON.RESP", "key"]);
+});

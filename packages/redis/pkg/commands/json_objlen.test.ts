@@ -24,3 +24,7 @@ test("return the length", async () => {
   const res2 = await new JsonObjLenCommand([key, "$..a"]).exec(client);
   expect(res2).toEqual([2, null]);
 });
+
+test("omits an undefined path", () => {
+  expect(new JsonObjLenCommand(["key", undefined]).command).toStrictEqual(["JSON.OBJLEN", "key"]);
+});

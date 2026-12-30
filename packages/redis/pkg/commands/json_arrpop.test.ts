@@ -28,3 +28,24 @@ test("Pop a value from an index and insert a new value", async () => {
   const res3 = await new JsonGetCommand([key, "$.max_level"]).exec(client);
   expect(res3).toEqual([[90, 100, 120]]);
 });
+
+test("omits undefined optional arguments", () => {
+  expect(new JsonArrPopCommand(["key", undefined, undefined]).command).toStrictEqual([
+    "JSON.ARRPOP",
+    "key",
+  ]);
+  expect(new JsonArrPopCommand(["key", "$.a", undefined]).command).toStrictEqual([
+    "JSON.ARRPOP",
+    "key",
+    "$.a",
+  ]);
+});
+
+test("uses the root path when only an index is given", () => {
+  expect(new JsonArrPopCommand(["key", undefined, 0]).command).toStrictEqual([
+    "JSON.ARRPOP",
+    "key",
+    "$",
+    0,
+  ]);
+});

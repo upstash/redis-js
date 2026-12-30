@@ -10,6 +10,6 @@ export class JsonObjKeysCommand extends Command<(string[] | null)[], (string[] |
     cmd: [key: string, path?: string],
     opts?: CommandOptions<(string[] | null)[], (string[] | null)[]>
   ) {
-    super(["JSON.OBJKEYS", ...cmd], opts);
+    super(["JSON.OBJKEYS", ...cmd.filter((arg) => arg !== undefined)], opts);
   }
 }

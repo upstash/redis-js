@@ -30,3 +30,7 @@ test("return the keys", async () => {
   }
   expect(res2).toEqual([["b", "c"], null]);
 });
+
+test("omits an undefined path", () => {
+  expect(new JsonObjKeysCommand(["key", undefined]).command).toStrictEqual(["JSON.OBJKEYS", "key"]);
+});

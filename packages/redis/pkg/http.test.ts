@@ -416,36 +416,170 @@ describe("http", () => {
   });
 });
 
-const abortedClient = (reason?: unknown) => {
-  const controller = new AbortController();
-  controller.abort(reason);
-  return new Redis({
-    url: SERVER_URL,
-    token: "test-token",
-    signal: controller.signal,
-    enableAutoPipelining: false,
+/**
+ * Starts a server which counts requests and answers them after `delay` ms. `received` resolves
+ * when the first request arrives.
+ */
+const withSlowServer = async (
+  delay: number,
+  run: (server: { url: string; requests: () => number; received: Promise<void> }) => Promise<void>
+) => {
+  let requests = 0;
+  let onReceived: (() => void) | undefined;
+  const received = new Promise<void>((resolve) => (onReceived = resolve));
+  const server = serve({
+    port: 0,
+    async fetch(request) {
+      requests++;
+      const body: unknown = await request.json();
+      onReceived?.();
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      const isPipeline = /\/(pipeline|multi-exec)$/.test(request.url);
+      return Response.json(
+        isPipeline ? (body as unknown[]).map(() => ({ result: "OK" })) : { result: "OK" }
+      );
+    },
   });
+  try {
+    await run({ url: `http://localhost:${server.port}`, requests: () => requests, received });
+  } finally {
+    server.stop(true);
+  }
 };
 
-describe("static abort signal", () => {
-  test("returns null when aborted without a reason", async () => {
-    expect(await abortedClient().get("foo")).toBeNull();
-  });
+const rejection = (promise: Promise<unknown>): Promise<unknown> =>
+  promise.then(
+    (value) => {
+      throw new Error(`Expected a rejection, resolved with ${JSON.stringify(value)}`);
+    },
+    (error) => error
+  );
 
-  test("returns the reason when aborted with a string reason", async () => {
-    expect(await abortedClient("Abort works!").get("foo")).toBe("Abort works!");
-  });
+describe.each([
+  ["plain signal", (signal: AbortSignal) => signal],
+  ["signal function", (signal: AbortSignal) => () => signal],
+])("aborted request with a %s", (_form, toOption) => {
+  describe.each([true, false])("enableAutoPipelining: %p", (enableAutoPipelining) => {
+    const newRedis = (url: string, controller: AbortController) =>
+      new Redis({
+        url,
+        token: "test-token",
+        signal: toOption(controller.signal),
+        enableAutoPipelining,
+      });
 
-  test("returns the reason when aborted with a numeric reason", async () => {
-    expect(await abortedClient(5).get<number>("foo")).toBe(5);
-  });
+    test("throws when the signal is already aborted", async () => {
+      await withSlowServer(0, async ({ url, requests }) => {
+        const controller = new AbortController();
+        controller.abort();
+        const redis = newRedis(url, controller);
 
-  test("returns null when aborted with an error reason", async () => {
-    expect(await abortedClient(new Error("boom")).get("foo")).toBeNull();
-  });
+        expect(await rejection(redis.get("foo"))).toHaveProperty("name", "AbortError");
+        expect(await rejection(redis.del("foo"))).toHaveProperty("name", "AbortError");
+        expect(requests()).toBe(0);
+      });
+    });
 
-  test("returns the reason when aborted with an object reason", async () => {
-    expect(await abortedClient({ a: 1 }).get("foo")).toEqual({ a: 1 });
+    test("throws when aborted in flight, and for later commands", async () => {
+      await withSlowServer(5000, async ({ url, requests, received }) => {
+        const controller = new AbortController();
+        const redis = newRedis(url, controller);
+
+        const first = rejection(redis.get("foo"));
+        await received;
+        controller.abort();
+
+        expect(await first).toHaveProperty("name", "AbortError");
+        expect(await rejection(redis.del("foo"))).toHaveProperty("name", "AbortError");
+        expect(requests()).toBe(1);
+      });
+    });
+
+    test("throws the abort reason", async () => {
+      await withSlowServer(0, async ({ url }) => {
+        const controller = new AbortController();
+        const reason = new Error("page closed");
+        controller.abort(reason);
+
+        expect(await rejection(newRedis(url, controller).get("foo"))).toBe(reason);
+      });
+    });
+
+    test("rejects every command, pipeline and transaction in flight", async () => {
+      await withSlowServer(5000, async ({ url, received }) => {
+        const controller = new AbortController();
+        const redis = newRedis(url, controller);
+
+        const errors = Promise.all(
+          [
+            redis.get("a"),
+            redis.get("b"),
+            redis.set("c", 1),
+            redis.del("d"),
+            redis.hgetall("e"),
+            redis.pipeline().get("f").set("g", 1).exec(),
+            redis.pipeline().get("f").exec({ keepErrors: true }),
+            redis.multi().get("h").set("i", 1).exec(),
+          ].map((promise) => rejection(promise))
+        );
+        await received;
+        controller.abort();
+
+        for (const error of await errors) {
+          expect(error).toHaveProperty("name", "AbortError");
+        }
+      });
+    });
+
+    test("does not retry when aborted during the backoff", async () => {
+      await withSlowServer(0, async ({ url, requests }) => {
+        const controller = new AbortController();
+        const originalFetch = globalThis.fetch;
+        let attempts = 0;
+        globalThis.fetch = ((...args: Parameters<typeof fetch>) => {
+          if (attempts++ === 0) throw new Error("simulated network error");
+          return originalFetch(...args);
+        }) as typeof fetch;
+
+        try {
+          const redis = new Redis({
+            url,
+            token: "test-token",
+            signal: toOption(controller.signal),
+            enableAutoPipelining,
+            retry: {
+              retries: 3,
+              backoff: () => {
+                controller.abort();
+                return 0;
+              },
+            },
+          });
+          expect(await rejection(redis.get("foo"))).toHaveProperty("name", "AbortError");
+          // the second attempt is rejected by fetch without reaching the server
+          expect(attempts).toBe(2);
+          expect(requests()).toBe(0);
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+    });
+  });
+});
+
+describe("unsubscribe", () => {
+  test("does not emit an error while the subscription is still connecting", async () => {
+    await withSlowServer(5000, async ({ url, received }) => {
+      const subscriber = new Redis({ url, token: "test-token" }).subscribe("channel");
+      const errors: Error[] = [];
+      subscriber.on("error", (error) => errors.push(error));
+
+      await received;
+      await subscriber.unsubscribe(["channel"]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(errors).toEqual([]);
+    });
   });
 });
 

@@ -46,6 +46,7 @@ export type RedisConfigNodejs = {
    */
   /**
    * The signal will allow aborting requests on the fly.
+   * Commands throw when their request is aborted. Pass a function to get a new signal for each request.
    * For more check: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal
    */
   signal?: HttpClientConfig["signal"];

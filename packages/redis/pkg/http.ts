@@ -221,7 +221,6 @@ export class HttpClient implements Requester {
     const isEventStream = requestHeaders.Accept === "text/event-stream";
 
     const signal = req.signal ?? this.options.signal;
-    const isSignalFunction = typeof signal === "function";
 
     const requestOptions: RequestInit & { backend?: string; agent?: any } = {
       cache: this.options.cache,
@@ -230,7 +229,7 @@ export class HttpClient implements Requester {
       body: JSON.stringify(req.body),
       keepalive: this.options.keepAlive,
       agent: this.options.agent,
-      signal: isSignalFunction ? signal() : signal,
+      signal: typeof signal === "function" ? signal() : signal,
 
       /**
        * Fastly specific
@@ -256,20 +255,8 @@ export class HttpClient implements Requester {
         res = await fetch(requestUrl, requestOptions);
         break;
       } catch (error_) {
-        if (requestOptions.signal?.aborted && isSignalFunction) {
+        if (requestOptions.signal?.aborted) {
           throw error_;
-        } else if (requestOptions.signal?.aborted) {
-          const reason: unknown = requestOptions.signal.reason;
-          const myBlob = new Blob([
-            // Error reasons (e.g. the default DOMException) would serialize to an empty object
-            JSON.stringify({ result: reason instanceof Error ? null : (reason ?? null) }),
-          ]);
-          const myOptions = {
-            status: 200,
-            statusText: "Aborted",
-          };
-          res = new Response(myBlob, myOptions);
-          break;
         }
         error = error_ as Error;
 

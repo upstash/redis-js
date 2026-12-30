@@ -1,5 +1,13 @@
 # @upstash/redis
 
+## 1.41.2
+
+### Patch Changes
+
+- 960e3cb: Omit AGGREGATE in ZUNION, ZUNIONSTORE, and ZINTERSTORE when the aggregate option is undefined.
+- 1ab0bb6: Fix `lpop`, `rpop`, `pexpire`, `expireat` and `pexpireat` failing when the optional `count` or `option` argument is passed as `undefined`
+- c4cf4e4: Show only command names in request error messages, for example `command was: SET` or `pipeline of 2 commands: SET, SET`. The error for a successful response that is not valid JSON now shows its status, content type and length instead of its content. Update any code that reads the old text.
+
 ## 1.41.1
 
 ### Patch Changes

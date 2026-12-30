@@ -1,3 +1,4 @@
+import { parseResponse } from "../util";
 import type { CommandOptions } from "./command";
 import { Command } from "./command";
 
@@ -22,7 +23,12 @@ export class LmPopCommand<TValues> extends Command<
         direction,
         ...(typeof count === "number" ? ["COUNT", count] : []),
       ],
-      opts
+      {
+        // The first item is a key name, not a JSON value. Only deserialize the popped elements.
+        deserialize: (result) =>
+          result === null ? null : [result[0], parseResponse<TValues[]>(result[1])],
+        ...opts,
+      }
     );
   }
 }

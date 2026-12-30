@@ -3,7 +3,6 @@
 import { StepConfig } from "@/types/step";
 import { QueryResult } from "@/components/query-result";
 import { describeIndex, dropIndex } from "@/server/actions";
-import { Badge } from "@/components/ui/badge";
 
 export const otherSteps: StepConfig[] = [
   {

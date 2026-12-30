@@ -1,4 +1,4 @@
-# Next.js 14 - Pages Router Example
+# Next.js 16 - Pages Router Example
 
 ### Project Setup
 

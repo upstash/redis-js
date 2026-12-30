@@ -13,21 +13,21 @@
     "start": "node --env-file-if-exists=.env server/index.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.11",
+    "@hono/node-server": "2.2.0",
     "@upstash/ratelimit": "2.2.4",
     "@upstash/redis": "1.41.1",
-    "hono": "5.0.1",
+    "hono": "5.0.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "concurrently": "10.1.0",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "vite": "8.4.2"
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   }
 }

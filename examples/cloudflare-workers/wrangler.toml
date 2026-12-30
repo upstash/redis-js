@@ -1,11 +1,6 @@
-
-
 name = "upstash-redis"
 main = "index.js"
-compatibility_date = "2022-05-27"
+compatibility_date = "2026-12-01"
 
-
-# Set variables here or on cloudflare
-# [vars]
-# UPSTASH_REDIS_REST_URL = "REPLACE_THIS"
-# UPSTASH_REDIS_REST_TOKEN = "REPLACE_THIS"
+# Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in .dev.vars for local development
+# and with `wrangler secret put` for the deployed Worker

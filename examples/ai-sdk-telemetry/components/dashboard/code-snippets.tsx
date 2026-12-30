@@ -17,44 +17,41 @@ import { openai } from "@ai-sdk/openai";
 import { redisSearchTelemetry } from "@/src/telemetry";
 
 await generateText({
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6-luna"),
   prompt,
-  experimental_telemetry: {
-    isEnabled: true,
+  telemetry: {
     functionId: "weather-bot",
     integrations: [redisSearchTelemetry()],
   },
 });`;
 
-const TELEMETRY_SNIPPET = `import { bindTelemetryIntegration } from "ai";
-import type {
-  TelemetryIntegration, OnFinishEvent, OnToolCallFinishEvent,
-} from "ai";
+const TELEMETRY_SNIPPET = `import type { Telemetry } from "ai";
 import { Redis } from "@upstash/redis";
 
 const redis = Redis.fromEnv();
 
 // One integration → a JSON doc per tool call and per generation.
-export const redisSearchTelemetry = (): TelemetryIntegration =>
-  bindTelemetryIntegration({
-    onToolCallFinish: (e: OnToolCallFinishEvent) =>
-      redis.json.set(\`ai:event:\${crypto.randomUUID()}\`, "$", {
-        type: "toolCall",
-        toolName: e.toolCall.toolName,
-        success: e.success,
-        durationMs: e.durationMs,
-        ts: new Date().toISOString(),
-      }),
-    onFinish: (e: OnFinishEvent) =>
-      redis.json.set(\`ai:event:\${crypto.randomUUID()}\`, "$", {
-        type: "generation",
-        functionId: e.functionId,
-        model: e.model?.modelId,
-        finishReason: e.finishReason,
-        totalTokens: e.totalUsage.totalTokens,
-        ts: new Date().toISOString(),
-      }),
-  });`;
+export const redisSearchTelemetry = (): Telemetry => ({
+  async onToolExecutionEnd(e) {
+    await redis.json.set(\`ai:event:\${crypto.randomUUID()}\`, "$", {
+      type: "toolCall",
+      toolName: e.toolCall.toolName,
+      success: e.toolOutput.type === "tool-result",
+      durationMs: e.toolExecutionMs,
+      ts: new Date().toISOString(),
+    });
+  },
+  async onEnd(e) {
+    if (!("finishReason" in e)) return; // not a text generation
+    await redis.json.set(\`ai:event:\${crypto.randomUUID()}\`, "$", {
+      type: "generation",
+      functionId: e.functionId,
+      finishReason: e.finishReason,
+      totalTokens: e.usage.totalTokens,
+      ts: new Date().toISOString(),
+    });
+  },
+});`;
 
 const QUERY_EXAMPLES: { label: string; code: string }[] = [
   {

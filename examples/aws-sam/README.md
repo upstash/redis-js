@@ -32,3 +32,16 @@ sam deploy --guided
 ```
 
 Visit the HelloWorld API Gateway URL to see the response.
+
+### Test
+
+```shell
+pip install -r tests/requirements.txt -r hello_world/requirements.txt
+python -m pytest tests/unit
+```
+
+The integration test calls the deployed API.
+
+```shell
+AWS_SAM_STACK_NAME=<STACK_NAME> python -m pytest tests/integration
+```

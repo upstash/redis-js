@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { EventType, EventTypeValue } from "@/lib/schema";
 
@@ -24,19 +24,21 @@ type SessionContextValue = {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
+function getSessionId() {
+  let sessionId = sessionStorage.getItem(SESSION_STORAGE_KEY);
+  if (!sessionId) {
+    sessionId = uuidv4();
+    sessionStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+  }
+  return sessionId;
+}
+
+// The session ID does not change during a page view
+const subscribe = () => () => {};
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const [sessionId, setSessionId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    let existingSessionId = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (!existingSessionId) {
-      existingSessionId = uuidv4();
-      sessionStorage.setItem(SESSION_STORAGE_KEY, existingSessionId);
-    }
-    setSessionId(existingSessionId);
-  }, []);
+  // null on the server, where sessionStorage does not exist
+  const sessionId = useSyncExternalStore(subscribe, getSessionId, () => null);
 
   const track = async (eventType: EventTypeValue) => {
     if (!sessionId) return;

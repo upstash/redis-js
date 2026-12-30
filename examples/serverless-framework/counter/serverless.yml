@@ -2,7 +2,7 @@ service: counter
 
 provider:
   name: aws
-  runtime: nodejs20.x
+  runtime: nodejs24.x
   environment:
     UPSTASH_REDIS_REST_URL: ${env:UPSTASH_REDIS_REST_URL}
     UPSTASH_REDIS_REST_TOKEN: ${env:UPSTASH_REDIS_REST_TOKEN}

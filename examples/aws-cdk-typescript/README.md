@@ -2,7 +2,7 @@
 
 ### Prerequisites
 
-- Complete all steps in [Getting started with the AWS CDK](https://docs.aws.amazon.com/cdk/v2/guide/getting_started.html)
+- Complete all steps in [Getting started with the AWS CDK](https://docs.aws.amazon.com/cdk/v2/guide/getting-started.html)
 
 ### Project Setup
 
@@ -28,9 +28,9 @@ export UPSTASH_REDIS_REST_TOKEN=<YOUR_TOKEN>
 Run in the top folder:
 
 ```shell
-cdk synth
-cdk bootstrap
-cdk deploy
+npx cdk synth
+npx cdk bootstrap
+npx cdk deploy
 ```
 
 Visit the output url.

@@ -20,14 +20,14 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.1",
-    "@cloudflare/workers-types": "5.20261208.1",
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
-    "cf": "1.0.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.2"
+    "@vitejs/plugin-react": "6.4.0",
+    "cf": "1.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   }
 }

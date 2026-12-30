@@ -12,16 +12,14 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@tsconfig/node18": "^18.2.4",
-    "aws-cdk-lib": "2.142.1",
+    "@tsconfig/node24": "^24.0.0",
+    "@types/node": "^24",
+    "aws-cdk-lib": "2.224.0",
     "constructs": "10.3.0",
-    "sst": "^2.43.4",
-    "typescript": "^5.5.4"
+    "sst": "^2.49.8",
+    "typescript": "^6.0.3"
   },
   "workspaces": [
     "packages/*"
-  ],
-  "dependencies": {
-    "@upstash/redis": "latest"
-  }
+  ]
 }

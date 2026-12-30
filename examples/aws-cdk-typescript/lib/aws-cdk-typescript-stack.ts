@@ -10,14 +10,14 @@ export class AwsCdkTypescriptStack extends cdk.Stack {
     const counterFunction = new nodejs.NodejsFunction(this, 'CounterFunction', {
       entry: 'api/counter.ts',
       handler: 'handler',
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       environment: {
         UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL || '',
         UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN || '',
       },
       bundling: {
         format: nodejs.OutputFormat.ESM,
-        target: "node20",
+        target: "node24",
         nodeModules: ['@upstash/redis'],
       },
     });

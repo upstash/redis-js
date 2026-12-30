@@ -291,7 +291,7 @@ export class HttpClient implements Requester {
       } catch (error) {
         throw new UpstashJSONParseError(rawBody, { cause: error });
       }
-      throw new UpstashError(`${body.error}, command was: ${JSON.stringify(req.body)}`);
+      throw new UpstashError(`${body.error}${describeRequest(req)}`);
     }
 
     if (this.readYourWrites) {
@@ -350,8 +350,13 @@ export class HttpClient implements Requester {
     const rawBody = await res.text();
     try {
       body = JSON.parse(rawBody) as UpstashResponse<string>;
-    } catch (error) {
-      throw new UpstashJSONParseError(rawBody, { cause: error });
+    } catch {
+      // A successful response holds command results, so describe it without its content. The
+      // cause is left out too, since the message of a SyntaxError can quote the parsed text.
+      const contentType = res.headers.get("content-type") ?? "no content type";
+      throw new UpstashJSONParseError(
+        `[status ${res.status}, ${contentType}, ${rawBody.length} characters]`
+      );
     }
 
     /**
@@ -472,4 +477,28 @@ function encodePathSegment(segment: string): string {
     throw new UpstashError(`"${segment}" can not be used in the request path.`);
   }
   return encodeURIComponent(segment);
+}
+
+const MAX_COMMANDS_IN_ERROR = 10;
+
+/**
+ * Describes a request for error messages, using only command names and no arguments.
+ */
+function describeRequest({ path, body }: UpstashRequest): string {
+  if (Array.isArray(body) && Array.isArray(body[0])) {
+    const names = body.slice(0, MAX_COMMANDS_IN_ERROR).map((command) => commandName(command));
+    const rest = body.length > names.length ? ", ..." : "";
+    const type = path?.[0] === "multi-exec" ? "transaction" : "pipeline";
+    const count = `${body.length} ${body.length === 1 ? "command" : "commands"}`;
+    return `, ${type} of ${count}: ${names.join(", ")}${rest}`;
+  }
+
+  // Commands such as subscribe are sent in the path with an empty body
+  const command = Array.isArray(body) && body.length > 0 ? body : path;
+  return command?.length ? `, command was: ${commandName(command)}` : "";
+}
+
+function commandName(command: unknown): string {
+  const name: unknown = Array.isArray(command) ? command[0] : undefined;
+  return typeof name === "string" && /^[\w.-]{1,32}$/.test(name) ? name.toUpperCase() : "UNKNOWN";
 }

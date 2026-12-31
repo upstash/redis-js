@@ -876,6 +876,32 @@ describe("type safety - compile-time checks", () => {
 // ─── Edge cases ──────────────────────────────────────────────────────────
 
 describe("edge cases", () => {
+  test("query keeps JSON-looking document keys as strings", async () => {
+    const client = mockRequester([
+      ["123", "1"],
+      ["null", "0.5"],
+      ['"draft"', "0"],
+    ]);
+    const index = initIndex(client, { name: "idx" });
+
+    const results = await index.query({ select: {} });
+
+    expect(results.map((result) => result.key)).toEqual(["123", "null", '"draft"']);
+  });
+
+  test("query decodes field values but not field names", async () => {
+    const fields = [
+      ["123", "42"],
+      ["true", "false"],
+    ];
+    const client = mockRequester([["doc:1", "0.5", fields]]);
+    const index = initIndex(client, { name: "idx" });
+
+    const results = await index.query();
+
+    expect(results).toEqual([{ key: "doc:1", score: 0.5, data: { "123": 42, true: false } }]);
+  });
+
   test("query with limit and offset", async () => {
     const queryResponse = [["key:1", "1.0", [["title", "hello"]]]];
     const client = mockRequester(queryResponse);

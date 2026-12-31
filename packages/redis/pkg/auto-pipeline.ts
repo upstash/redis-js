@@ -213,6 +213,7 @@ class AutoPipelineExecutor {
   private pipelinePromises = new WeakMap<Pipeline, Promise<unknown[]>>();
   private activeReadPipeline: Pipeline | null = null;
   private activeWritePipeline: Pipeline | null = null;
+  private writeBarrier: Promise<unknown> | null = null;
   private readIndex = 0;
   private writeIndex = 0;
   private redis: Redis;
@@ -253,12 +254,22 @@ class AutoPipelineExecutor {
       this.activeWritePipeline = null;
     }
 
-    const pipelineDone = this.deferExecution().then(() => {
+    const pipelineDone = this.deferExecution().then(async () => {
+      // A read in the same batch must observe writes issued with it. The read
+      // and write pipelines are separate HTTP requests, so the read waits until
+      // those writes have finished.
+      if (isRead && this.writeBarrier) {
+        await this.writeBarrier.catch(() => {});
+      }
       if (!this.pipelinePromises.has(pipeline)) {
         const pipelinePromise = pipeline.exec({ keepErrors: true });
         this.pipelineCounter += 1;
 
         this.pipelinePromises.set(pipeline, pipelinePromise);
+        if (!isRead) {
+          const previous = this.writeBarrier ?? Promise.resolve();
+          this.writeBarrier = previous.catch(() => {}).then(() => pipelinePromise);
+        }
         if (this.activeReadPipeline === pipeline) {
           this.activeReadPipeline = null;
         }

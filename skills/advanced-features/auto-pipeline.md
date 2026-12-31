@@ -16,6 +16,7 @@ It's enabled by default. Use `enableAutoPipelining: false` to disable automatic 
 ## Limitations
 
 - Only works with independent commands (no command depends on another's result)
+- Reads in a batch wait for writes issued in that same batch, so a read can observe those writes
 - Not beneficial for single commands
 
 ## Examples

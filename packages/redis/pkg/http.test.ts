@@ -332,6 +332,55 @@ describe("http", () => {
         expect(calls).toHaveLength(1);
       });
     });
+
+    test("retries a read after a transport failure", async () => {
+      await withMockFetch(1, async (calls) => {
+        const client = new HttpClient({
+          baseUrl: SERVER_URL,
+          headers: { authorization: "Bearer test-token" },
+          retry: { retries: 2, backoff: () => 0 },
+        });
+
+        expect(await client.request({ body: ["get", "foo"] })).toEqual({ result: "OK" });
+        expect(calls).toHaveLength(2);
+      });
+    });
+
+    test("does not retry a non-idempotent command after a transport failure", async () => {
+      await withMockFetch(1, async (calls) => {
+        const client = new HttpClient({
+          baseUrl: SERVER_URL,
+          headers: { authorization: "Bearer test-token" },
+          retry: { retries: 2, backoff: () => 0 },
+        });
+
+        await expect(client.request({ body: ["incr", "counter"] })).rejects.toThrow(
+          "simulated network error"
+        );
+        expect(calls).toHaveLength(1);
+      });
+    });
+
+    test("does not retry a pipeline that contains a non-idempotent command", async () => {
+      await withMockFetch(1, async (calls) => {
+        const client = new HttpClient({
+          baseUrl: SERVER_URL,
+          headers: { authorization: "Bearer test-token" },
+          retry: { retries: 2, backoff: () => 0 },
+        });
+
+        await expect(
+          client.request({
+            path: ["pipeline"],
+            body: [
+              ["set", "foo", "bar"],
+              ["incr", "counter"],
+            ],
+          })
+        ).rejects.toThrow("simulated network error");
+        expect(calls).toHaveLength(1);
+      });
+    });
   });
 
   describe("retry telemetry", () => {

@@ -80,6 +80,101 @@ export type RetryConfig =
       backoff?: (retryCount: number) => number;
     };
 
+/**
+ * Commands that can be sent again after a transport failure without applying a
+ * second effect. A request that contains any other command is not retried,
+ * because the server may already have applied it before the response was lost.
+ */
+const RETRYABLE_COMMANDS = new Set([
+  "bitcount",
+  "bitpos",
+  "dbsize",
+  "del",
+  "echo",
+  "exists",
+  "expire",
+  "expireat",
+  "get",
+  "getbit",
+  "getrange",
+  "hdel",
+  "hexists",
+  "hget",
+  "hgetall",
+  "hkeys",
+  "hlen",
+  "hmget",
+  "hmset",
+  "hpersist",
+  "hset",
+  "hstrlen",
+  "hvals",
+  "json.arrindex",
+  "json.arrlen",
+  "json.get",
+  "json.mget",
+  "json.mset",
+  "json.objkeys",
+  "json.objlen",
+  "json.set",
+  "json.strlen",
+  "json.type",
+  "keys",
+  "lindex",
+  "llen",
+  "lpos",
+  "lrange",
+  "mget",
+  "mset",
+  "persist",
+  "pexpire",
+  "pexpireat",
+  "pfcount",
+  "ping",
+  "pttl",
+  "sadd",
+  "scard",
+  "sdiff",
+  "set",
+  "sinter",
+  "sintercard",
+  "sismember",
+  "smembers",
+  "smismember",
+  "srem",
+  "strlen",
+  "sunion",
+  "time",
+  "ttl",
+  "type",
+  "unlink",
+  "zadd",
+  "zcard",
+  "zcount",
+  "zrange",
+  "zrank",
+  "zrem",
+  "zrevrank",
+  "zscore",
+]);
+
+function commandNames(body: unknown): string[] {
+  if (!Array.isArray(body) || body.length === 0) {
+    return [];
+  }
+  if (Array.isArray(body[0])) {
+    return body.map((command) =>
+      Array.isArray(command) && command.length > 0 ? String(command[0]).toLowerCase() : ""
+    );
+  }
+  return [String(body[0]).toLowerCase()];
+}
+
+function canRetryRequest(body: unknown): boolean {
+  const names = commandNames(body);
+  return names.length > 0 && names.every((name) => RETRYABLE_COMMANDS.has(name));
+}
+
 export type Options = {
   backend?: string;
 };
@@ -247,7 +342,8 @@ export class HttpClient implements Requester {
 
     let res: Response | null = null;
     let error: Error | null = null;
-    for (let i = 0; i <= this.retry.attempts; i++) {
+    const attempts = canRetryRequest(req.body) ? this.retry.attempts : 0;
+    for (let i = 0; i <= attempts; i++) {
       if (i > 0 && requestHeaders["Upstash-Telemetry-Sdk"]) {
         // Mark retried attempts with the retry count so the server can track how often clients retry.
         requestHeaders["Upstash-Telemetry-Retry"] = String(i);
@@ -274,7 +370,7 @@ export class HttpClient implements Requester {
         error = error_ as Error;
 
         // Only sleep if this is not the last attempt
-        if (i < this.retry.attempts) {
+        if (i < attempts) {
           await new Promise((r) => setTimeout(r, this.retry.backoff(i)));
         }
       }

@@ -119,6 +119,7 @@ const READ_COMMANDS: Set<string> = new Set([
 ]);
 
 export const EXCLUDE_COMMANDS: Set<keyof Redis> = new Set([
+  "bitfield",
   "scan",
   "keys",
   "flushdb",

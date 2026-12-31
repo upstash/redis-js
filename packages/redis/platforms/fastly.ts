@@ -88,6 +88,8 @@ export class Redis extends core.Redis {
 
     super(client, {
       automaticDeserialization: config.automaticDeserialization,
+      enableTelemetry: config.enableTelemetry,
+      latencyLogging: config.latencyLogging,
       enableAutoPipelining: config.enableAutoPipelining,
     });
     this.addTelemetry({

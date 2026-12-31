@@ -45,7 +45,7 @@ export class HRandFieldCommand<
     }
     super(command, {
       // @ts-expect-error to silence compiler
-      deserialize: cmd[2] ? (result) => deserialize(result as string[]) : opts?.deserialize,
+      deserialize: cmd[2] ? (result) => deserialize(result as string[]) : (result) => result,
       ...opts,
     });
   }

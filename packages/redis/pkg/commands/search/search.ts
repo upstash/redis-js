@@ -11,7 +11,7 @@ import type {
   RootQueryFilter,
 } from "./types";
 import type { Requester } from "../../http";
-import { setOwnProperty } from "../../util";
+import { parseResponse, setOwnProperty } from "../../util";
 import { ExecCommand } from "../exec";
 import {
   buildAggregateCommand,
@@ -103,9 +103,15 @@ export class SearchIndex<TSchema extends NestedIndexSchema | FlatIndexSchema> {
     options?: TOpts
   ): Promise<QueryResult<TSchema, TOpts>[]> {
     const command = buildQueryCommand<TSchema>("SEARCH.QUERY", this.name, options);
-    const rawResult = await new ExecCommand<string[]>(command as [string, ...string[]]).exec(
-      this.client
-    );
+    type RawHit = [string, string, [string, unknown][]?];
+    const rawResult = await new ExecCommand<RawHit[]>(command as [string, ...string[]], {
+      deserialize: (hits) =>
+        hits?.map((hit) => {
+          const [key, score, fields] = hit;
+          if (!Array.isArray(fields)) return hit;
+          return [key, score, fields.map(([name, value]) => [name, parseResponse(value)])];
+        }),
+    }).exec(this.client);
     if (!rawResult) return rawResult;
     return deserializeQueryResponse<TSchema, TOpts>(rawResult);
   }

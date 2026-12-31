@@ -325,4 +325,22 @@ describe("keep errors", () => {
     expect(results[3].result).toBe(1);
     expect(results[4].result).toBe(2);
   });
+
+  test("should return errors of commands with a custom deserializer", async () => {
+    const stringKey = newKey();
+    const p = new Pipeline({ client });
+    p.set(stringKey, "value");
+    p.hgetall(stringKey);
+    p.hmget(stringKey, "field");
+    p.geopos(stringKey, "member");
+    p.get(stringKey);
+    const results = await p.exec<[string, unknown, unknown, unknown, string]>({ keepErrors: true });
+
+    expect(results[0]).toEqual({ error: undefined, result: "OK" });
+    for (const { error, result } of results.slice(1, 4)) {
+      expect(error).toStartWith("WRONGTYPE");
+      expect(result).toBeUndefined();
+    }
+    expect(results[4]).toEqual({ error: undefined, result: "value" });
+  });
 });

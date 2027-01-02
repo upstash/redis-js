@@ -100,6 +100,34 @@ console.log(data)
 
 ## Troubleshooting
 
+**Invalid protocol during setup.** Use the REST endpoint from the database
+console. A Redis connection string starting with `redis://` or `rediss://`
+belongs to a TCP client. If you use `Redis.fromEnv()` in Node.js, set
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in the running
+process. If you inject configuration yourself, read the same variable names
+you defined. Check the URL scheme without logging the endpoint or token.
+
+**An object looks empty after SET.** JSON serialization omits properties
+whose values are `undefined`. For example, `JSON.stringify({ name: undefined })`
+produces `"{}"`. Validate required properties before writing. With `nx: true`,
+an existing key also prevents a new value from being stored. Check the reply
+before assuming a write succeeded.
+
+```ts
+async function createProfile(redis: Redis, key: string, name: string) {
+  if (typeof name !== "string" || !name.trim()) {
+    throw new Error("A name is required");
+  }
+  const reply = await redis.set(key, { name }, { nx: true, ex: 86400 });
+  return reply === "OK" ? "created" : "already exists";
+}
+```
+
+If the client retries after a lost reply, a later NX attempt can find the
+key created by the first attempt. Verify ownership separately when it matters.
+Await the operation before the request handler returns. A transport error
+can leave the write outcome unknown. Check the stored state before retrying.
+
 We have a
 [dedicated page](https://docs.upstash.com/redis/sdks/javascriptsdk/troubleshooting)
 for common problems. If you can't find a solution, please

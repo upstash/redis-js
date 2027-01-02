@@ -128,7 +128,9 @@ function isReplayableRead(command: unknown): boolean {
 
 function canReplay(body: unknown): boolean {
   if (!Array.isArray(body) || body.length === 0) return false;
-  return Array.isArray(body[0]) ? body.every(isReplayableRead) : isReplayableRead(body);
+  return Array.isArray(body[0])
+    ? body.every((command) => isReplayableRead(command))
+    : isReplayableRead(body);
 }
 
 export type RetryConfig =

@@ -34,14 +34,16 @@ for (const body of [
         if (!safe) mutations++;
         if (++calls === 1) throw new Error("lost ACK");
         return Response.json({ result: 1 });
-      }) as typeof fetch;
+      }) as unknown as typeof fetch;
       const request = new HttpClient({
         baseUrl: "https://local.invalid",
         headers: { authorization: "Bearer test" },
         retry: { retries: 2, backoff: () => 0 },
       }).request({ body, path: Array.isArray(body[0]) ? ["pipeline"] : [] });
-      if (safe) expect((await request).result).toBe(1);
-      else await expect(request).rejects.toThrow("lost ACK");
+      if (safe) {
+        const response = await request;
+        expect(response.result).toBe(1);
+      } else await expect(request).rejects.toThrow("lost ACK");
       expect(calls).toBe(safe ? 2 : 1);
       expect(mutations).toBe(safe ? 0 : 1);
     } finally {
@@ -106,7 +108,7 @@ test("ambiguous write rejects queued reads and writes, then queue recovers", asy
   const results = await Promise.allSettled([failed, redis.get("k"), redis.set("k", "lost")]);
   expect(results.map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"]);
   expect(runs).toEqual([1]);
-  expect(await redis.get("k")).toBe("fail");
+  expect(await redis.get<string>("k")).toBe("fail");
 });
 
 test("consecutive reads retain their batch cap", async () => {

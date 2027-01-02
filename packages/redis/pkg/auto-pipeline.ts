@@ -100,7 +100,7 @@ export function createAutoPipelineProxy(
 
 class AutoPipelineExecutor {
   private pipelinePromises = new WeakMap<Pipeline, Promise<unknown[]>>();
-  private tail: Promise<void> = Promise.resolve();
+  private tail: Promise<unknown> = Promise.resolve();
   private activePipeline: Pipeline | null = null;
   private index = 0;
   private redis: Redis;
@@ -129,12 +129,11 @@ class AutoPipelineExecutor {
         // reject without dispatch until the queue drains. Per-command errors
         // stay isolated via keepErrors. New requests may then reconcile state.
         const pipelinePromise = this.tail.then(() => pipeline.exec({ keepErrors: true }));
-        const pending = pipelinePromise.then(() => undefined);
-        this.tail = pending;
+        this.tail = pipelinePromise;
         const clear = () => {
-          if (this.tail === pending) this.tail = Promise.resolve();
+          if (this.tail === pipelinePromise) this.tail = Promise.resolve();
         };
-        void pending.then(clear, clear);
+        void pipelinePromise.then(clear, clear);
         this.pipelineCounter += 1;
 
         this.pipelinePromises.set(pipeline, pipelinePromise);

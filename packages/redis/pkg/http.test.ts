@@ -302,6 +302,20 @@ describe("http", () => {
   });
 
   describe("retry configuration", () => {
+    test("does not replay a conditional write even when retries are configured", async () => {
+      await withMockFetch(1, async (calls) => {
+        const client = new HttpClient({
+          baseUrl: SERVER_URL,
+          headers: { authorization: "Bearer test-token" },
+          retry: { retries: 2, backoff: () => 0 },
+        });
+        await expect(
+          client.request({ body: ["set", "lock", "owner", "nx", "ex", 10] })
+        ).rejects.toThrow("simulated network error");
+        expect(calls).toHaveLength(1);
+      });
+    });
+
     test.each([false, { retries: 0 }])(
       "does not retry a network failure with retry: %j",
       async (retry) => {

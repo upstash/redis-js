@@ -18,14 +18,13 @@ type PipelineLike = {
   commands: { command: (string | number | boolean)[] }[];
 };
 type AutoPipelineExecutorLike = {
-  activeReadPipeline: PipelineLike | null;
-  activeWritePipeline: PipelineLike | null;
+  activePipeline: PipelineLike | null;
 };
 const getExecutor = (redis: Redis): AutoPipelineExecutorLike =>
   (redis as unknown as { autoPipelineExecutor: AutoPipelineExecutorLike }).autoPipelineExecutor;
 
 describe("Auto pipeline", () => {
-  test("should batch a large Promise.all of mixed reads and writes into one read and one write pipeline", async () => {
+  test("should batch eligible commands together in a large Promise.all of reads and writes", async () => {
     const persistentKey = newKey();
     const persistentKey2 = newKey();
     const persistentKey3 = newKey();
@@ -39,7 +38,7 @@ describe("Auto pipeline", () => {
     // @ts-expect-error pipelineCounter is not in type but accessible
     expect(redis.pipelineCounter).toBe(0);
 
-    // all the following commands are in a single pipeline call
+    // Excluded commands bypass batching.
     const result = await Promise.all([
       redis.append(newKey(), "hello"),
       redis.bitcount(newKey(), 0, 1),
@@ -176,7 +175,7 @@ describe("Auto pipeline", () => {
     expect(result.length).toBe(130); // returns
 
     // @ts-expect-error pipelineCounter is not in type but accessible results
-    expect(redis.pipelineCounter).toBe(2);
+    expect(redis.pipelineCounter).toBe(1);
   });
 
   test("should group fire-and-forget writes with the next awaited write into one write pipeline, then reads into a separate read pipeline", async () => {
@@ -530,8 +529,8 @@ describe("Auto pipeline", () => {
     });
   });
 
-  describe("read/write pipeline separation", () => {
-    test("should split a Promise.all of mixed reads and writes into one read pipeline and one write pipeline", async () => {
+  describe("mixed read/write pipelines", () => {
+    test("should preserve a write, two reads and a write in one pipeline", async () => {
       const redis = Redis.fromEnv({
         latencyLogging: false,
         enableAutoPipelining: true,
@@ -543,7 +542,7 @@ describe("Auto pipeline", () => {
       expect(redis.pipelineCounter).toBe(0);
 
       // mix reads and writes in one Promise.all
-      const [setRes, _getRes, echoRes, incrRes] = await Promise.all([
+      const [setRes, getRes, echoRes, incrRes] = await Promise.all([
         redis.set(key, "hello"),
         redis.get(key),
         redis.echo("test"),
@@ -554,9 +553,9 @@ describe("Auto pipeline", () => {
       expect(echoRes).toBe("test");
       expect(incrRes).toBe(1);
 
-      // 2 pipelines: one for reads (get, echo), one for writes (set, incr)
+      expect(getRes).toBe("hello");
       // @ts-expect-error pipelineCounter is not in type but accessible
-      expect(redis.pipelineCounter).toBe(2);
+      expect(redis.pipelineCounter).toBe(1);
     });
 
     test("should batch a Promise.all of only reads into a single read pipeline", async () => {
@@ -612,7 +611,7 @@ describe("Auto pipeline", () => {
       expect(redis.pipelineCounter).toBe(1);
     });
 
-    test("should split a Promise.all of json.set and json.get into separate write and read pipelines", async () => {
+    test("should batch json.set and json.get together", async () => {
       const redis = Redis.fromEnv({
         latencyLogging: false,
         enableAutoPipelining: true,
@@ -623,59 +622,44 @@ describe("Auto pipeline", () => {
       // @ts-expect-error pipelineCounter is not in type but accessible
       expect(redis.pipelineCounter).toBe(0);
 
-      const [setRes, _getRes] = await Promise.all([
+      const [setRes, getRes] = await Promise.all([
         redis.json.set(key, "$", { hello: "world" }),
         redis.json.get(key),
       ]);
 
       expect(setRes).toBe("OK");
 
-      // 2 pipelines: json.set is write, json.get is read
+      expect(getRes).toEqual({ hello: "world" });
       // @ts-expect-error pipelineCounter is not in type but accessible
-      expect(redis.pipelineCounter).toBe(2);
+      expect(redis.pipelineCounter).toBe(1);
     });
 
-    test("should route each queued command to the active read or write pipeline based on its type and preserve insertion order", async () => {
-      const redis = Redis.fromEnv({
-        latencyLogging: false,
-        enableAutoPipelining: true,
-      });
-
-      // Kick off mixed reads and writes without awaiting — the synchronous
-      // portion of withAutoPipeline runs immediately and adds each command
-      // to the appropriate active pipeline.
-      const promises = [
-        redis.set("k1", "v1"), // write
-        redis.incr("k2"), // write
-        redis.get("k1"), // read
-        redis.echo("hello"), // read
-        redis.exists("k1"), // read
-        redis.append("k3", "x"), // write
-        redis.del("k4"), // write
+    test("should preserve insertion order across mixed commands", async () => {
+      const redis = Redis.fromEnv({ latencyLogging: false, enableAutoPipelining: true });
+      const calls = [
+        redis.set("k1", "v1"),
+        redis.incr("k2"),
+        redis.get("k1"),
+        redis.echo("hello"),
+        redis.exists("k1"),
+        redis.append("k3", "x"),
+        redis.del("k4"),
       ];
-
-      const executor = getExecutor(redis);
-      const readPipeline = executor.activeReadPipeline;
-      const writePipeline = executor.activeWritePipeline;
-
-      expect(readPipeline).not.toBeNull();
-      expect(writePipeline).not.toBeNull();
-
-      expect(readPipeline!.length()).toBe(3);
-      expect(writePipeline!.length()).toBe(4);
-
-      const readCommands = readPipeline!.commands.map((c) => c.command[0]);
-      const writeCommands = writePipeline!.commands.map((c) => c.command[0]);
-
-      expect(readCommands).toEqual(["get", "echo", "exists"]);
-      expect(writeCommands).toEqual(["set", "incr", "append", "del"]);
-
-      await Promise.all(promises);
+      expect(getExecutor(redis).activePipeline!.commands.map((c) => c.command[0])).toEqual([
+        "set",
+        "incr",
+        "get",
+        "echo",
+        "exists",
+        "append",
+        "del",
+      ]);
+      await Promise.all(calls);
       // @ts-expect-error pipelineCounter is not in type but accessible
-      expect(redis.pipelineCounter).toBe(2);
+      expect(redis.pipelineCounter).toBe(1);
     });
 
-    test("should leave the write pipeline null and queue all commands on the read pipeline when only reads are issued", async () => {
+    test("should queue consecutive reads together", async () => {
       const redis = Redis.fromEnv({
         latencyLogging: false,
         enableAutoPipelining: true,
@@ -685,11 +669,10 @@ describe("Auto pipeline", () => {
 
       const executor = getExecutor(redis);
 
-      expect(executor.activeWritePipeline).toBeNull();
-      expect(executor.activeReadPipeline).not.toBeNull();
-      expect(executor.activeReadPipeline!.length()).toBe(4);
+      expect(executor.activePipeline).not.toBeNull();
+      expect(executor.activePipeline!.length()).toBe(4);
 
-      const readCommands = executor.activeReadPipeline!.commands.map((c) => c.command[0]);
+      const readCommands = executor.activePipeline!.commands.map((c) => c.command[0]);
       expect(readCommands).toEqual(["get", "get", "echo", "exists"]);
 
       await Promise.all(promises);
@@ -697,7 +680,7 @@ describe("Auto pipeline", () => {
       expect(redis.pipelineCounter).toBe(1);
     });
 
-    test("should leave the read pipeline null and queue all commands on the write pipeline when only writes are issued", async () => {
+    test("should queue consecutive writes together", async () => {
       const redis = Redis.fromEnv({
         latencyLogging: false,
         enableAutoPipelining: true,
@@ -713,11 +696,10 @@ describe("Auto pipeline", () => {
 
       const executor = getExecutor(redis);
 
-      expect(executor.activeReadPipeline).toBeNull();
-      expect(executor.activeWritePipeline).not.toBeNull();
-      expect(executor.activeWritePipeline!.length()).toBe(5);
+      expect(executor.activePipeline).not.toBeNull();
+      expect(executor.activePipeline!.length()).toBe(5);
 
-      const writeCommands = executor.activeWritePipeline!.commands.map((c) => c.command[0]);
+      const writeCommands = executor.activePipeline!.commands.map((c) => c.command[0]);
       expect(writeCommands).toEqual(["set", "incr", "append", "del", "expire"]);
 
       await Promise.all(promises);
@@ -725,41 +707,26 @@ describe("Auto pipeline", () => {
       expect(redis.pipelineCounter).toBe(1);
     });
 
-    test("should route JSON.GET/ARRLEN/OBJKEYS to the read pipeline and JSON.SET/ARRAPPEND/MERGE to the write pipeline", async () => {
-      const redis = Redis.fromEnv({
-        latencyLogging: false,
-        enableAutoPipelining: true,
-      });
-
+    test("should preserve mixed JSON command order", async () => {
+      const redis = Redis.fromEnv({ latencyLogging: false, enableAutoPipelining: true });
       const key = newKey();
-
-      const promises = [
-        redis.json.set(key, "$", { value: 1 }), // write
-        redis.json.get(key), // read
-        redis.json.arrappend(key, "$.list", '"a"'), // write
-        redis.json.arrlen(key, "$.list"), // read
-        redis.json.objkeys(key), // read
-        redis.json.merge(key, "$", { extra: 2 }), // write
+      const calls = [
+        redis.json.set(key, "$", { list: [] }),
+        redis.json.get(key),
+        redis.json.arrappend(key, "$.list", '"a"'),
+        redis.json.arrlen(key, "$.list"),
+        redis.json.objkeys(key),
+        redis.json.merge(key, "$", { extra: 2 }),
       ];
-
-      const executor = getExecutor(redis);
-
-      expect(executor.activeReadPipeline).not.toBeNull();
-      expect(executor.activeWritePipeline).not.toBeNull();
-      expect(executor.activeReadPipeline!.length()).toBe(3);
-      expect(executor.activeWritePipeline!.length()).toBe(3);
-
-      const readCommands = executor.activeReadPipeline!.commands.map((c) => c.command[0]);
-      const writeCommands = executor.activeWritePipeline!.commands.map((c) => c.command[0]);
-
-      // JSON commands serialize as `JSON.<subcommand>` at the wire level
-      expect(readCommands).toEqual(["JSON.GET", "JSON.ARRLEN", "JSON.OBJKEYS"]);
-      expect(writeCommands).toEqual(["JSON.SET", "JSON.ARRAPPEND", "JSON.MERGE"]);
-
-      await Promise.all(promises).catch(() => {
-        // The actual responses don't matter for routing assertions; some commands
-        // may error against a fresh key, which is fine.
-      });
+      expect(getExecutor(redis).activePipeline!.commands.map((c) => c.command[0])).toEqual([
+        "JSON.SET",
+        "JSON.GET",
+        "JSON.ARRAPPEND",
+        "JSON.ARRLEN",
+        "JSON.OBJKEYS",
+        "JSON.MERGE",
+      ]);
+      await Promise.all(calls);
     });
   });
 

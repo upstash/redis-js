@@ -60,6 +60,79 @@ type ResultError = {
   result?: string | number | null | (string | number | null)[];
   error?: string;
 };
+// A transport error may arrive after the server has already committed a write.
+// Unknown commands and mixed batches must be treated as unsafe to replay.
+const replayableReads = new Set([
+  "bitcount",
+  "bitpos",
+  "dbsize",
+  "echo",
+  "exists",
+  "geodist",
+  "geohash",
+  "geopos",
+  "get",
+  "getbit",
+  "getrange",
+  "hexists",
+  "hget",
+  "hgetall",
+  "hkeys",
+  "hlen",
+  "hmget",
+  "hscan",
+  "hstrlen",
+  "hvals",
+  "json.get",
+  "json.mget",
+  "keys",
+  "lindex",
+  "llen",
+  "lrange",
+  "mget",
+  "ping",
+  "pttl",
+  "scan",
+  "scard",
+  "sdiff",
+  "sinter",
+  "sismember",
+  "smembers",
+  "smismember",
+  "sscan",
+  "strlen",
+  "sunion",
+  "time",
+  "ttl",
+  "type",
+  "xlen",
+  "xrange",
+  "xrevrange",
+  "zcard",
+  "zcount",
+  "zmscore",
+  "zrange",
+  "zrank",
+  "zrevrank",
+  "zscan",
+  "zscore",
+]);
+
+function isReplayableRead(command: unknown): boolean {
+  return (
+    Array.isArray(command) &&
+    typeof command[0] === "string" &&
+    replayableReads.has(command[0].toLowerCase())
+  );
+}
+
+function canReplay(body: unknown): boolean {
+  if (!Array.isArray(body) || body.length === 0) return false;
+  return Array.isArray(body[0])
+    ? body.every((command) => isReplayableRead(command))
+    : isReplayableRead(body);
+}
+
 export type RetryConfig =
   | false
   | {
@@ -247,7 +320,8 @@ export class HttpClient implements Requester {
 
     let res: Response | null = null;
     let error: Error | null = null;
-    for (let i = 0; i <= this.retry.attempts; i++) {
+    const retries = canReplay(req.body) ? this.retry.attempts : 0;
+    for (let i = 0; i <= retries; i++) {
       if (i > 0 && requestHeaders["Upstash-Telemetry-Sdk"]) {
         // Mark retried attempts with the retry count so the server can track how often clients retry.
         requestHeaders["Upstash-Telemetry-Retry"] = String(i);
@@ -274,7 +348,7 @@ export class HttpClient implements Requester {
         error = error_ as Error;
 
         // Only sleep if this is not the last attempt
-        if (i < this.retry.attempts) {
+        if (i < retries) {
           await new Promise((r) => setTimeout(r, this.retry.backoff(i)));
         }
       }

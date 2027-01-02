@@ -100,6 +100,7 @@ export function createAutoPipelineProxy(
 
 class AutoPipelineExecutor {
   private pipelinePromises = new WeakMap<Pipeline, Promise<unknown[]>>();
+  private generation = 0;
   private tail: Promise<unknown> = Promise.resolve();
   private activePipeline: Pipeline | null = null;
   private index = 0;
@@ -123,25 +124,36 @@ class AutoPipelineExecutor {
     const index = this.index++;
     if (this.index >= MAX_PIPELINE_SIZE) this.activePipeline = null;
 
-    const pipelineDone = this.deferExecution().then(() => {
-      if (!this.pipelinePromises.has(pipeline)) {
-        // Fail closed on any batch rejection, even a read. Queued requests
-        // reject without dispatch until the queue drains. Per-command errors
-        // stay isolated via keepErrors. New requests may then reconcile state.
-        const pipelinePromise = this.tail.then(() => pipeline.exec({ keepErrors: true }));
-        this.tail = pipelinePromise;
-        const clear = () => {
-          if (this.tail === pipelinePromise) this.tail = Promise.resolve();
-        };
-        void pipelinePromise.then(clear, clear);
-        this.pipelineCounter += 1;
-
-        this.pipelinePromises.set(pipeline, pipelinePromise);
+    let pipelineDone = this.pipelinePromises.get(pipeline);
+    if (!pipelineDone) {
+      // Reserve the queue position before yielding. A transport rejection can
+      // otherwise clear the previous tail while this batch is still buffering.
+      const closeBatch = () => {
         if (this.activePipeline === pipeline) this.activePipeline = null;
-      }
-
-      return this.pipelinePromises.get(pipeline)!;
-    });
+      };
+      const generation = this.generation;
+      const ready = this.deferExecution().then(closeBatch);
+      const pipelinePromise = Promise.all([this.tail, ready]).then(() => {
+        this.pipelineCounter += 1;
+        return pipeline.exec({ keepErrors: true });
+      });
+      this.tail = pipelinePromise;
+      void pipelinePromise.then(
+        () => {
+          if (this.tail === pipelinePromise) this.tail = Promise.resolve();
+        },
+        () => {
+          // Already reserved batches still depend on the rejected promise.
+          // Their late handlers must not clear a new queue started by the caller.
+          if (generation !== this.generation) return;
+          this.generation++;
+          this.activePipeline = null;
+          this.tail = Promise.resolve();
+        }
+      );
+      this.pipelinePromises.set(pipeline, pipelinePromise);
+      pipelineDone = pipelinePromise;
+    }
 
     const results = (await pipelineDone) as UpstashResponse<T>[];
     const commandResult = results[index];

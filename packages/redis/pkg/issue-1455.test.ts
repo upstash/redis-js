@@ -116,3 +116,47 @@ test("consecutive reads retain their batch cap", async () => {
   await Promise.all(Array.from({ length: MAX_PIPELINE_SIZE + 1 }, () => redis.get("k")));
   expect(runs).toEqual([MAX_PIPELINE_SIZE, 1]);
 });
+
+test("a buffered batch cannot escape a preceding transport rejection", async () => {
+  let rejectFirst!: (reason: Error) => void;
+  let started!: () => void;
+  const dispatched = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const pending = new Promise<never>((_resolve, reject) => {
+    rejectFirst = reject;
+  });
+  const calls: string[] = [];
+  const redis = createAutoPipelineProxy({
+    pipeline() {
+      let key = "";
+      return {
+        incr(k: string) {
+          key = k;
+        },
+        exec() {
+          calls.push(key);
+          if (key === "first") {
+            started();
+            return pending;
+          }
+          return Promise.resolve([{ result: 1 }]);
+        },
+      };
+    },
+  } as unknown as Redis);
+  const first = redis.incr("first");
+  await dispatched;
+  const lost = new Error("lost ACK");
+  rejectFirst(lost);
+  // Accepted before the rejection handler runs, but dispatched only after two microtasks.
+  const buffered = redis.incr("buffered");
+  const settled = Promise.allSettled([first, buffered]);
+  const recovered = first.catch(() => redis.incr("recovered"));
+  expect(await settled).toEqual([
+    { status: "rejected", reason: lost },
+    { status: "rejected", reason: lost },
+  ]);
+  expect(await recovered).toBe(1);
+  expect(calls).toEqual(["first", "recovered"]);
+});
